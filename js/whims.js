@@ -149,7 +149,7 @@ const Whims = (() => {
   }
 
   return {
-    step, pose, draw, stop,
+    step, pose, draw, stop, start,
     leave() { // somewhere else now: the butterfly stays behind
       stop();
       butterfly = null;

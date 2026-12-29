@@ -207,6 +207,18 @@ const WHIM_TIMES = {     // seconds
   nap: 40
 };
 
+// Breathing slowly together with the pet
+const BREATH = {
+  settle: 4,           // seconds to sit down first
+  inhale: 4,
+  exhale: 6,
+  rounds: 12,          // two minutes
+  spoken: 3,           // rounds with words, after that only the pet shows it
+  start: 'Cứ thả lỏng, rồi thở theo {dog}.',
+  words: ['Hít vào', 'Thở ra'],
+  end: 'Xong rồi. Bạn cứ ngồi đây bao lâu cũng được.'
+};
+
 const BALL = {         // the same for every toy
   radius: 6.5,         // dog units
   chaseSpeed: 235,     // how fast the dog runs after it

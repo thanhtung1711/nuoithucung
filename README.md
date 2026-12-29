@@ -6,6 +6,7 @@ Có cho ăn, tắm (xà bông, xối nước, hong khô), đi ngủ và 3 thanh 
 Có 5 món ăn, 4 đồ chơi, 6 trò để dạy, đi dạo, hứng xương, khám bệnh, trong nhà và ngoài sân.
 Mỗi lần đi dạo về có thêm một món trong sổ sưu tập 📖 (24 món).
 Nút 🍃 ẩn hết chữ và nút, chỉ còn con vật và khung cảnh.
+Nút 🧘 để thở chậm cùng con vật trong 2 phút.
 Chăm đều thì con vật lớn dần. Có 6 giống: Cún, Corgi, Husky, Poodle, Mèo, Thỏ.
 Đặt tên, đổi màu lông, đeo vòng cổ và mũ bằng nút ✏️ cạnh tên; con vật hiện ở đó, kéo để xoay xem.
 Nuôi chung một con trên nhiều máy: ✏️ → Đồng bộ, tạo mã ở máy này rồi nhập ở máy kia.

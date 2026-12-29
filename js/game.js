@@ -163,6 +163,11 @@
   function setCalm(on) {
     // These cannot go on without their buttons
     if (on && (STEPS[play] || play === 'brush' || play === 'train' || (play === 'eat' && !food))) setPlay(null);
+    if (!on && play === 'breathe') setPlay(null);
+    if (!on) {
+      say('');
+      borrowed = false;
+    }
     calm = on;
     document.body.classList.toggle('calm', on);
     calmButton.setAttribute('aria-pressed', String(on));
@@ -171,7 +176,11 @@
     resize(); // the ground reaches down to the buttons, or to the edge without them
   }
   calmButton.addEventListener('click', () => setCalm(!calm));
-  window.addEventListener('keydown', e => { if (e.key === 'Escape' && calm) setCalm(false); });
+  window.addEventListener('keydown', e => { 
+    if (e.key !== 'Escape' || !calm) return;
+    if (play === 'breathe') setPlay(null);
+    else setCalm(false);
+  });
 
   // Indoors or outdoors, with a short fade
   let veil = 0;
@@ -215,6 +224,7 @@
     moveBall(dt);
     playFetch(dt);
     feelPetting(dt);
+    breathe(dt);
     tug(dt);
     eat(dt);
     bathe(dt);
@@ -265,7 +275,7 @@
       : inBed || (play === 'dizzy' && dizzyShare(0.3, 0.4) * (1 - dizzyShare(0.72, 0.8)) > 0.5) ? 'sleep'
       : play === 'train' ? (trick && trick.good ? TRICKS[trick.name].from : 'sit')
       : bellyUp() ? 'sleep'
-      : petted || play === 'brush' || play === 'vet' || play === 'eat' && !food || (play === 'bath' && !shaking()) ? 'sit'
+      : petted || play === 'breathe' || play === 'brush' || play === 'vet' || play === 'eat' && !food || (play === 'bath' && !shaking()) ? 'sit'
       : Whims.from || (Whims.napping ? 'sleep' : idle > B.sitAfter ? 'sit' : 'stand');
     for (const name in weight) {
       let wanted = 0;
@@ -300,6 +310,9 @@
       rest = 0;
     } else if (play === 'eat' && food) {
       heading = Math.atan2(bowl.x - x.value, (bowl.y - y.value) * DEPTH);
+      rest = 0;
+    } else if (play === 'breathe') { // nearly from the front, where the chest shows
+      heading = (wrap(yaw.value) < 0 ? -1 : 1) * 0.45;
       rest = 0;
     } else if (inBed || play === 'eat' || play === 'train' || play === 'brush' || play === 'vet' || play === 'dizzy') { // shows its face
       heading = !inBed && wrap(yaw.value) < 0 ? -FACE_VIEWER : FACE_VIEWER;
@@ -337,10 +350,10 @@
   // 'chase' = run after it, 'return' = bring it back
   // 'tug' = pull the rope together,
   // and the care ones: 'eat', 'bath', 'brush', 'train', 'dizzy', 'bed',
-  // 'vet', 'walk' and 'game'
+  // 'vet', 'walk', 'game' and 'breathe'
   let play = null;
   const STAYS = new Set(['watch']); // does not walk
-  const HOLDS = new Set(['bath', 'vet', 'brush', 'train', 'dizzy']); // only steps aside for the buttons
+  const HOLDS = new Set(['bath', 'vet', 'brush', 'train', 'dizzy', 'breathe']); // only steps aside for the buttons
   const caring = () => HOLDS.has(play) || ['eat', 'bed', 'walk', 'game'].includes(play);
   const toy = () => TOYS[Care.facts.toy];
   let carried = null; // ball in the mouth: how far it still is from its place there
@@ -680,6 +693,93 @@
     }
   }
 
+  // ---------- Breathing together ----------
+
+  const breatheButton = document.getElementById('breathe'), words = document.getElementById('breath');
+  const settled = spring(0); // how much of the breathing pose shows
+  let borrowed = false;    // the calm view is only on for this
+  let breathAt = 0;        // when it began
+  let quietAt = Infinity;  // when the last words go away
+  let awake = null;        // keeps the phone's screen on
+
+  function say(text) {
+    if (text) words.textContent = Pet.say(text); // else it fades out with the old words
+    words.classList.toggle('on', Boolean(text));
+    quietAt = Infinity;
+  }
+
+  function startBreathing() {
+    if (picked) pick(null);
+    if (carried) dropBall();
+    strokes = 0;
+    setPlay('breathe');
+    if (!calm) {
+      setCalm(true);
+      borrowed = true;
+    }
+    breathAt = time;
+    say(BREATH.start);
+    if (navigator.wakeLock) {
+      navigator.wakeLock.request('screen').then(lock => {
+        if (play === 'breathe') awake = lock;
+        else lock.release();
+      }).catch(() => {}); // not allowed: the screen may go dark
+    }
+  }
+  breatheButton.addEventListener('click', startBreathing);
+
+  function stopBreathing() {
+    say('');
+    if (borrowed) setCalm(false);
+    if (awake) awake.release().catch(() => {});
+    awake = null;
+  }
+
+  // 0 = breathed out, 1 = full. Slow at both ends
+  function lungs() {
+    const t = time - breathAt - BREATH.settle;
+    if (t < 0) return 0;
+    const at = t % (BREATH.inhale + BREATH.exhale);
+    const share = at < BREATH.inhale ? at / BREATH.inhale : 1 - (at - BREATH.inhale) / BREATH.exhale;
+    return (1 - Math.cos(Math.PI * share)) / 2;
+  }
+
+  function breathe(dt) {
+    const on = play === 'breathe';
+    pull(settled, (on ? 1 : 0) - settled.value, 4, 1, dt);
+    if (time > quietAt) stopBreathing();
+    if (!on) return;
+    const length = BREATH.inhale + BREATH.exhale, t = time - breathAt - BREATH.settle;
+    if (t < 0) return;
+    if (t >= BREATH.rounds * length) {
+      const back = borrowed;
+      borrowed = false; // stays calm until the last words are gone
+      setPlay(null);
+      borrowed = back;
+      Whims.start('stretch');
+      say(BREATH.end);
+      quietAt = time + 7;
+    } else if (t < BREATH.spoken * length) {
+      const word = BREATH.words[t % length < BREATH.inhale ? 0 : 1];
+      if (words.textContent !== word) say(word);
+    } else if (words.classList.contains('on')) say('');
+  }
+
+  // Sits with its eyes closed; chest, shoulders and head rise with every breath
+  function poseBreathing(p) {
+    const on = clamp(settled.value, 0, 1);
+    if (on < 0.001) return;
+    const air = on * lungs();
+    for (const part of ['headYaw', 'headRoll', 'tailSide', 'mouth', 'tongue', 'eye']) p[part] *= 1 - on;
+    p.tailSide += 0.5 * on;
+    p.chestY += 3 * air;
+    p.headY += 6.5 * air - 1.5 * on;
+    p.headZ -= air;
+    p.headPitch += 0.24 * air - 0.12 * on;
+    p.ear += 0.06 * air;
+    p.breath = air;
+  }
+
   // ---------- Care ----------
 
   const bowl = { x: 0, y: 0 };
@@ -703,6 +803,8 @@
     Care.asleep = next === 'bed';
     document.getElementById('open-book').hidden = next === 'walk' || next === 'game'; // those do not pause
     calmButton.hidden = next === 'game'; // needs its score
+    breatheButton.hidden = next === 'walk' || next === 'game';
+    if (next !== 'breathe') stopBreathing();
     tool = null;
     tell((CARE_ACTIONS[next] && CARE_ACTIONS[next].hint) || HINT);
     trick = null;
@@ -1444,6 +1546,7 @@
     if (play === 'watch') p.tailSide += 0.45 * Math.sin(time * 14);
     p.grown = grown.value;
     poseSpot(p);
+    poseBreathing(p);
     Whims.pose(p, yaw.value);
     poseTrick(p);
     p.ball = null;
@@ -1595,7 +1698,7 @@
   canvas.addEventListener('pointerdown', e => {
     press = null;
     if (caring()) {
-      if (play === 'bed' && onDog(e)) setPlay(null);
+      if ((play === 'bed' && onDog(e)) || play === 'breathe') setPlay(null);
       aimed = true;
       point(e);
     } else if (onBall(e)) {
@@ -1675,6 +1778,8 @@
   setPlay(wasAsleep ? 'bed' : null);
   Pet.start(() => {
     tell(told);
+    breatheButton.title = Pet.say('Thở cùng {dog}');
+    breatheButton.setAttribute('aria-label', breatheButton.title);
     const cry = menu.querySelector('[data-clip=bark]');
     if (cry) cry.textContent = Pet.kind.cry[0].toUpperCase() + Pet.kind.cry.slice(1);
   });

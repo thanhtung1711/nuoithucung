@@ -79,7 +79,7 @@ header p { margin: 4px 56px 0 0; } /* room for the sound button */
 .bar { width: 72px; height: 12px; border-radius: 6px; background: #fff; overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 6px; transition: width 0.3s; }
 
-#mute, #open-book, #calm {
+#mute, #open-book, #calm, #breathe {
   position: fixed;
   top: 14px;
   right: 16px;
@@ -95,11 +95,32 @@ header p { margin: 4px 56px 0 0; } /* room for the sound button */
 
 #open-book { top: 70px; }
 #calm { top: 126px; transition: opacity 0.4s; }
-#open-book[hidden], #calm[hidden] { display: none; }
-.calm header, .calm #bar, .calm #mute, .calm #open-book { display: none; }
+#breathe { top: 182px; }
+#open-book[hidden], #calm[hidden], #breathe[hidden] { display: none; }
+.calm header, .calm #bar, .calm #mute, .calm #open-book, .calm #breathe { display: none; }
 .calm #calm { opacity: 0.35; }
 .calm #calm:focus-visible { opacity: 1; }
 @media (hover: hover) { .calm #calm:hover { opacity: 1; } } /* a tap would leave it hovered */
+
+/* What to do while breathing together with the pet */
+#breath {
+  position: fixed;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 140px); /* beside the round button */
+  margin: 0;
+  padding: 6px 20px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 1.25rem;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.2s;
+  pointer-events: none;
+}
+#breath.on { opacity: 1; }
 
 #bar {
   position: fixed;
@@ -284,10 +305,11 @@ button:focus-visible, #pet-name:focus-visible, #sync-code:focus-visible, .choice
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 6px 12px; }
   header p { order: 1; width: 100%; margin: 0; font-size: 0.9rem; }
   #needs { margin-top: 0; }
-  #mute, #open-book, #calm { width: 44px; height: 44px; }
+  #mute, #open-book, #calm, #breathe { width: 44px; height: 44px; }
   #mute { top: 8px; }
   #open-book { top: 58px; }
   #calm { top: 108px; }
+  #breathe { top: 158px; }
   #bar { bottom: max(8px, env(safe-area-inset-bottom)); }
   .tools, #clips { margin-bottom: 6px; }
   #bar:has(.tools:not([hidden])) #clips { display: none; } /* back once the choice is made */

@@ -631,12 +631,13 @@ void main() {
     };
 
     const pelvis = [p.pelvisX, p.pelvisY, p.pelvisZ], chest = [0, p.chestY, p.chestZ];
-    const belly = [p.pelvisX * 0.3, mix(p.pelvisY, p.chestY, 0.5) + 0.5, mix(p.pelvisZ, p.chestZ, 0.5)];
+    const air = p.breath || 0; // 0 to 1: how full the lungs are
+    const belly = [p.pelvisX * 0.3, mix(p.pelvisY, p.chestY, 0.5) + 0.5 + 1.2 * air, mix(p.pelvisZ, p.chestZ, 0.5)];
     const neck = [0, mix(p.chestY, p.headY, 0.55), mix(p.chestZ, p.headZ, 0.55)];
     const slim = shape.slim || 1, puffs = shape.puffs, mane = puffs ? 2.6 : 0;
-    put(pelvis, 10.4 * slim * (shape.rump || 1), belly, 10.6 * slim);
-    put(belly, 10.6 * slim, chest, 11.2 * slim + mane);
-    put(chest, 10.5 * slim + mane, neck, 9 * slim);
+    put(pelvis, 10.4 * slim * (shape.rump || 1) + 1.6 * air, belly, 10.6 * slim + 3.4 * air);
+    put(belly, 10.6 * slim + 3.4 * air, chest, 11.2 * slim + mane + 3 * air);
+    put(chest, 10.5 * slim + mane + 3 * air, neck, 9 * slim + 1.2 * air);
     put(onHead(0, puffs ? 13 : 2, puffs ? -1 : 0), puffs ? 14.5 : 17, onHead(0, -5, 3), 15.8);
 
     for (const leg of LEGS) {
