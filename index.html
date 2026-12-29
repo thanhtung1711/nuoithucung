@@ -30,6 +30,10 @@
   </div>
   <dialog id="pet" aria-label="Đặt tên và trang điểm">
     <form method="dialog">
+      <div class="preview">
+        <canvas id="pet-view" role="img" tabindex="0" aria-label="Xem trước thú cưng. Bấm phím mũi tên trái, phải để xoay"></canvas>
+        <span aria-hidden="true">↔ Kéo để xoay</span>
+      </div>
       <div class="tabs">
         <button type="button" data-tab="name">Tên</button>
         <button type="button" data-tab="kind">Giống</button>

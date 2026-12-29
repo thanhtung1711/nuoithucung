@@ -22,19 +22,50 @@ const DOG_COATS = {
 // Body shapes; the first one is the default. In dog units, compared to the first one:
 // low = shorter legs, long = longer body, snout = longer muzzle (snoutWide = its thickness),
 // tail = length and tailWide = thickness factor, curl = how much it curls over the back.
+// Optional: slim = thickness of the body, rump = of the hips, girth = of the neck, rise = how much
+// steeper the tail stands, eyes = size of the eyes, feet = longer hind feet, quiet = does not pant,
+// feline and hops = moves like a cat or a rabbit, coat = colour it starts with.
+// look = its markings in every colour, coats = its own version of one colour:
+// face = patch, blaze or mask, bib = light chest, socks = how far they go up, stripe = tabby stripes,
+// inner = inside of the ears, line = mouth, closed eyes and whiskers.
 const KINDS = {
   pup:    { label: 'Cún',    icon: '🐶', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'flop',
-    low: 0, long: 0, snout: 0, snoutWide: 1, tail: 1, tailWide: 1, curl: 0 },
-  corgi:  { label: 'Corgi',  icon: '🦊', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'up',
-    low: 7, long: 9, snout: 1.5, snoutWide: 0.92, tail: 0.4, tailWide: 1.15, curl: 0 },
+    low: 0, long: 0, snout: 0, snoutWide: 1, tail: 1, tailWide: 1, curl: 0, eyes: 3.9,
+    look: { iris: '#8A5A34', face: 'patch', bib: true } },
+  corgi:  { label: 'Corgi',  icon: '🦊', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'big',
+    low: 9, long: 12, snout: 2, snoutWide: 0.8, tail: 0.3, tailWide: 1.25, curl: 0, rump: 1.12, eyes: 3.8,
+    look: { iris: '#8A5A34', face: 'blaze', bib: true, socks: 5, inner: '#F6C3B4', cream: '#FFFBF4', plainEars: true },
+    coats: { gold: { fur: '#EC9345' } } },
   husky:  { label: 'Husky',  icon: '🐺', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'up',
-    low: -3, long: 4, snout: 3, snoutWide: 0.92, tail: 1.15, tailWide: 1.35, curl: 0.3 },
+    low: -3, long: 5, snout: 3.5, snoutWide: 0.84, tail: 1.2, tailWide: 1.55, curl: 0.3, slim: 1.05, eyes: 3.9,
+    look: { iris: '#6FC3F2', face: 'mask', bib: true, socks: 6, inner: '#E9C9C6', cream: '#FFFFFF' },
+    coat: 'grey', coats: { grey: { fur: '#75808E', ear: '#59636F' } } },
   poodle: { label: 'Poodle', icon: '🐩', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'fluffy',
-    low: -2, long: 0, snout: 2, snoutWide: 0.8, tail: 0.75, tailWide: 0.8, curl: 0, puffs: true },
-  cat:    { label: 'Mèo',    icon: '🐱', noun: 'mèo', cry: 'kêu', word: 'MEO!', voice: 'meow', ears: 'up',
-    low: 1, long: 0, snout: -2.6, snoutWide: 0.78, tail: 1.35, tailWide: 0.75, curl: 0.05, whiskers: true },
-  rabbit: { label: 'Thỏ',    icon: '🐰', noun: 'thỏ', cry: 'kêu', word: 'CHÍT!', voice: 'squeak', ears: 'long',
-    low: 4, long: -3, snout: -2.6, snoutWide: 0.82, tail: 0.22, tailWide: 1.5, curl: 0, whiskers: true }
+    low: -3, long: 0, snout: 4, snoutWide: 0.66, tail: 0.85, tailWide: 0.5, curl: 0, slim: 0.84, girth: 1.1, eyes: 3.7, puffs: true,
+    look: { iris: '#7A4B2C', curly: true },
+    coat: 'brown', coats: {
+      gold:  { fur: '#EDB678', ear: '#DD9C58', cream: '#F8D9AE' },
+      brown: { fur: '#A06A48', ear: '#84523A', cream: '#BD8763' },
+      black: { fur: '#4C474A', ear: '#393538', cream: '#676165' },
+      white: { ear: '#F1E4D0' },
+      grey:  { ear: '#828D98', cream: '#C3CBD2' },
+      pink:  { ear: '#E98FA6', cream: '#FBCBD6' }
+    } },
+  cat:    { label: 'Mèo',    icon: '🐱', noun: 'mèo', cry: 'kêu', word: 'MEO!', voice: 'meow', ears: 'cat', feline: true, quiet: true,
+    low: 1, long: 2, snout: -1.7, snoutWide: 0.68, tail: 1.5, tailWide: 0.62, curl: -0.1, rise: 0.4, slim: 0.86, eyes: 5, whiskers: true,
+    coat: 'black',
+    coats: {
+      gold:  { fur: '#EF9C48', ear: '#EF9C48', stripe: '#C86C22', inner: '#F7B9A6', iris: '#8DB84A', nose: '#D9776F' },
+      brown: { fur: '#A67C58', ear: '#A67C58', stripe: '#65432C', inner: '#DDAA98', iris: '#9CBF4E', nose: '#B8655C' },
+      black: { fur: '#2E2A33', ear: '#2E2A33', cream: '#2E2A33', inner: '#6B5360', iris: '#F5BC3C', nose: '#8A6470', line: '#B5A6AE' },
+      white: { fur: '#FBF6EE', ear: '#FBF6EE', inner: '#F7BFC0', iris: '#62B2E2', nose: '#EE9AA0' },
+      grey:  { fur: '#A3ADB8', ear: '#A3ADB8', stripe: '#66727F', inner: '#E3B6B8', iris: '#E9C04A', nose: '#C9858B' },
+      pink:  { fur: '#F4AEBE', ear: '#F4AEBE', stripe: '#DB7F98', inner: '#FFD9DC', iris: '#7CC4C0', nose: '#D8607E' }
+    } },
+  rabbit: { label: 'Thỏ',    icon: '🐰', noun: 'thỏ', cry: 'kêu', word: 'CHÍT!', voice: 'squeak', ears: 'long', quiet: true, hops: true,
+    low: 7, long: -5, snout: -1.6, snoutWide: 0.74, tail: 0.22, tailWide: 1.7, curl: 0, slim: 1.1, rump: 1.14, eyes: 4.6, feet: 4.5, whiskers: true,
+    look: { iris: '#8C4A3C', bib: true, inner: '#F7B6BE', nose: '#E58A94', plainEars: true },
+    coat: 'white', coats: { black: { line: '#B5A6AE' } } }
 };
 
 // The first collar and hat mean "nothing on".

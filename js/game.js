@@ -75,7 +75,7 @@
 
   // The dog stays above the buttons.
   function lowest() {
-    return Math.max(Yard.top(), height - Math.max(bar.offsetHeight, Pet.panelHeight) - 22 - 8 * scale);
+    return Math.max(Yard.top(), height - bar.offsetHeight - 22 - 8 * scale);
   }
 
   // Like scale, but for a grown dog a bit more
@@ -84,7 +84,7 @@
 
   // Runs after the ball, or chases the pointer from a distance and stops next to it.
   function move(dt) {
-    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && (Pet.panelHeight > 0 || y.value > lowest() + 3 * scale)); // only makes room for the buttons
+    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && y.value > lowest() + 3 * scale); // only makes room for the buttons
     const after = ['chase', 'eat', 'bed', 'tug', 'game'].includes(play) || stays;
     if (play === 'walk') return stroll(dt);
     const to = play === 'game' ? { x: goal().x, y: lowest() } : stays ? { x: x.value, y: Math.min(y.value, lowest()) }
@@ -282,7 +282,7 @@
     } else if (play === 'eat' && food) {
       heading = Math.atan2(bowl.x - x.value, (bowl.y - y.value) * DEPTH);
       rest = 0;
-    } else if (inBed || play === 'eat' || play === 'train' || play === 'brush' || play === 'vet' || play === 'dizzy' || (!play && Pet.panelHeight > 0)) { // shows its face
+    } else if (inBed || play === 'eat' || play === 'train' || play === 'brush' || play === 'vet' || play === 'dizzy') { // shows its face
       heading = !inBed && wrap(yaw.value) < 0 ? -FACE_VIEWER : FACE_VIEWER;
       rest = 0;
     } else if (pace > 14) {
@@ -1402,6 +1402,12 @@
     // Split the whole frame evenly: leftover time would show up as jitter.
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    if (Pet.choosing) { // the game waits, so only one pet has to be drawn
+      Care.pass();
+      Pet.preview(now / 1000, grown.value);
+      requestAnimationFrame(frame);
+      return;
+    }
     const steps = Math.ceil(dt / STEP);
     for (let i = 0; i < steps; i++) step(dt / steps);
     Care.pass();
@@ -1521,7 +1527,10 @@
     if (play === 'watch' || play === 'tug') throwBall(0, 0);
     press = null;
   });
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => {
+    resize();
+    if (Pet.choosing) render(); // resizing wiped the waiting picture
+  });
 
   addButton('', 'Tự do');
   for (const name in DOG_CLIPS) if (DOG_CLIPS[name].label) addButton(name, DOG_CLIPS[name].label);

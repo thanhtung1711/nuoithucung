@@ -109,7 +109,7 @@ nav button {
   cursor: pointer;
 }
 
-#care { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); width: min(960px, calc(100vw - 24px)); }
+#care { display: grid; margin: 0 auto; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); width: min(960px, calc(100vw - 24px)); }
 #care button { min-width: 0; padding: 8px 2px; border-radius: 18px; font-size: 0.86rem; white-space: nowrap; }
 #care [aria-pressed="true"] span { filter: drop-shadow(0 0 4px #fff); }
 #care span { display: block; font-size: 1.7rem; line-height: 1.2; }
@@ -129,19 +129,22 @@ nav button[aria-pressed="true"] { background: linear-gradient(90deg, #c07a35 var
 
 button:focus-visible, #pet-name:focus-visible, .choices input:focus-visible + span { outline: 3px solid #d8483e; outline-offset: 2px; }
 
-/* Sits at the bottom so the dog stays in view while its colour changes. */
 #pet {
-  width: min(400px, calc(100% - 24px));
+  width: min(440px, calc(100% - 24px));
   max-height: calc(100% - 24px);
-  margin: auto auto 12px;
   padding: 0;
   border: 0;
   border-radius: 24px;
   color: inherit;
   box-shadow: 0 6px 30px rgba(70, 50, 40, 0.25);
 }
-#pet::backdrop { background: transparent; }
+#pet::backdrop { background: rgba(70, 50, 40, 0.3); }
 #pet form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 18px; font-weight: 600; }
+.preview { position: relative; border-radius: 18px; overflow: hidden; background: linear-gradient(#e4f5fb 55%, #c9e8ae); }
+#pet-view { display: block; width: 100%; height: clamp(150px, calc(100vh - 290px), 320px); height: clamp(150px, calc(100dvh - 290px), 320px); touch-action: none; cursor: grab; }
+#pet-view:active { cursor: grabbing; }
+#pet-view:focus-visible { outline: 3px solid #d8483e; outline-offset: -3px; border-radius: 18px; }
+.preview span { position: absolute; top: 8px; left: 12px; font-size: 0.78rem; pointer-events: none; }
 #pet [data-page] { height: 84px; align-items: start; }
 #pet [hidden] { display: none; }
 .tabs { display: grid; grid-template-columns: 1fr 1.25fr 1.7fr 1.55fr 1fr; gap: 5px; }
@@ -261,6 +264,14 @@ button:focus-visible, #pet-name:focus-visible, .choices input:focus-visible + sp
   #care { grid-template-columns: repeat(10, 1fr); gap: 5px; width: min(960px, calc(100vw - 24px)); }
   #care button { min-height: 48px; padding: 4px 0; border-radius: 14px; font-size: 0.65rem; line-height: 1.1; white-space: normal; }
   #care span { font-size: 1.3rem; line-height: 1.15; }
+  /* The pet on the left, the choices on the right */
+  #pet { width: min(720px, calc(100% - 24px)); }
+  #pet form { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); padding: 12px; }
+  .preview { grid-row: 1 / span 3; }
+  #pet-view { height: 100%; min-height: 192px; }
+  #pet .tabs button { font-size: 0.78rem; }
+  .choices { gap: 2px; font-size: 0.74rem; }
+  .choices span { width: 40px; height: 40px; }
 }
 
 @media (max-height: 480px) and (min-width: 481px) and (max-width: 640px) {
