@@ -25,23 +25,24 @@ const DOG_COATS = {
 // tail = length and tailWide = thickness factor, curl = how much it curls over the back.
 // Optional: slim = thickness of the body, rump = of the hips, girth = of the neck, rise = how much
 // steeper the tail stands, eyes = size of the eyes, feet = longer hind feet, quiet = does not pant,
+// loves = where it likes to be stroked most (see SPOTS),
 // feline and hops = moves like a cat or a rabbit, coat = colour it starts with.
 // look = its markings in every colour, coats = its own version of one colour:
 // face = patch, blaze or mask, bib = light chest, socks = how far they go up, stripe = tabby stripes,
 // inner = inside of the ears, line = mouth, closed eyes and whiskers.
 const KINDS = {
-  pup:    { label: 'Cún',    icon: '🐶', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'flop',
+  pup:    { label: 'Cún',    loves: 'belly', icon: '🐶', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'flop',
     low: 0, long: 0, snout: 0, snoutWide: 1, tail: 1, tailWide: 1, curl: 0, eyes: 3.9,
     look: { iris: '#8A5A34', face: 'patch', bib: true } },
-  corgi:  { label: 'Corgi',  icon: '🦊', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'big',
+  corgi:  { label: 'Corgi',  loves: 'belly', icon: '🦊', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'big',
     low: 9, long: 12, snout: 2, snoutWide: 0.8, tail: 0.3, tailWide: 1.25, curl: 0, rump: 1.12, eyes: 3.8,
     look: { iris: '#8A5A34', face: 'blaze', bib: true, socks: 5, inner: '#F6C3B4', cream: '#FFFBF4', plainEars: true },
     coats: { gold: { fur: '#EC9345' } } },
-  husky:  { label: 'Husky',  icon: '🐺', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'up',
+  husky:  { label: 'Husky',  loves: 'ear', icon: '🐺', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'up',
     low: -3, long: 5, snout: 3.5, snoutWide: 0.84, tail: 1.2, tailWide: 1.55, curl: 0.3, slim: 1.05, eyes: 3.9,
     look: { iris: '#6FC3F2', face: 'mask', bib: true, socks: 6, inner: '#E9C9C6', cream: '#FFFFFF' },
     coat: 'grey', coats: { grey: { fur: '#75808E', ear: '#59636F' } } },
-  poodle: { label: 'Poodle', icon: '🐩', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'fluffy',
+  poodle: { label: 'Poodle', loves: 'chin', icon: '🐩', noun: 'chó', cry: 'sủa', word: 'GÂU!', voice: 'bark', ears: 'fluffy',
     low: -3, long: 0, snout: 4, snoutWide: 0.66, tail: 0.85, tailWide: 0.5, curl: 0, slim: 0.84, girth: 1.1, eyes: 3.7, puffs: true,
     look: { iris: '#7A4B2C', curly: true },
     coat: 'brown', coats: {
@@ -52,7 +53,7 @@ const KINDS = {
       grey:  { ear: '#828D98', cream: '#C3CBD2' },
       pink:  { ear: '#E98FA6', cream: '#FBCBD6' }
     } },
-  cat:    { label: 'Mèo',    icon: '🐱', noun: 'mèo', cry: 'kêu', word: 'MEO!', voice: 'meow', ears: 'cat', feline: true, quiet: true,
+  cat:    { label: 'Mèo',    loves: 'chin', icon: '🐱', noun: 'mèo', cry: 'kêu', word: 'MEO!', voice: 'meow', ears: 'cat', feline: true, quiet: true,
     low: 1, long: 2, snout: -1.7, snoutWide: 0.68, tail: 1.5, tailWide: 0.62, curl: -0.1, rise: 0.4, slim: 0.86, eyes: 5, whiskers: true,
     coat: 'black',
     coats: {
@@ -63,7 +64,7 @@ const KINDS = {
       grey:  { fur: '#A3ADB8', ear: '#A3ADB8', stripe: '#66727F', inner: '#E3B6B8', iris: '#E9C04A', nose: '#C9858B' },
       pink:  { fur: '#F4AEBE', ear: '#F4AEBE', stripe: '#DB7F98', inner: '#FFD9DC', iris: '#7CC4C0', nose: '#D8607E' }
     } },
-  rabbit: { label: 'Thỏ',    icon: '🐰', noun: 'thỏ', cry: 'kêu', word: 'CHÍT!', voice: 'squeak', ears: 'long', quiet: true, hops: true,
+  rabbit: { label: 'Thỏ',    loves: 'ear', icon: '🐰', noun: 'thỏ', cry: 'kêu', word: 'CHÍT!', voice: 'squeak', ears: 'long', quiet: true, hops: true,
     low: 7, long: -5, snout: -1.6, snoutWide: 0.74, tail: 0.22, tailWide: 1.7, curl: 0, slim: 1.1, rump: 1.14, eyes: 4.6, feet: 4.5, whiskers: true,
     look: { iris: '#8C4A3C', bib: true, inner: '#F7B6BE', nose: '#E58A94', plainEars: true },
     coat: 'white', coats: { black: { line: '#B5A6AE' } } }
@@ -171,6 +172,9 @@ const DOG_CLIPS = {
   bark: { label: 'Sủa', duration: 1.1, sound: 'assets/audio/bark.wav' }
 };
 
+// Places to stroke
+const SPOTS = { chin: 'gãi cằm', ear: 'gãi tai', belly: 'xoa bụng' };
+
 const BEHAVIOR = {
   startDistance: 75,   // dog units: starts chasing when the pointer is farther
   stopDistance: 48,    // stops this far from the pointer
@@ -184,7 +188,8 @@ const BEHAVIOR = {
   turnRate: 13,        // higher = turns quicker
   sitAfter: 4,         // seconds without moving
   petFrom: 110,        // how much stroking (dog units) makes the dog happy
-  petFade: 70          // how fast that wears off, per second
+  petFade: 70,         // how fast that wears off, per second
+  petSpot: 30          // stroking (dog units) in one place before the pet reacts to that place
 };
 
 // What the pet does by itself when left alone. from = the clip it grows out of,
@@ -250,6 +255,7 @@ const CARE = {
   shakeTime: 1,
   funCatch: 12,        // fun from catching the ball
   funPet: 6,           // fun per second of petting
+  funSpot: 4,          // and this much more in its favourite place
   funFavourite: 15,    // extra fun from the favourite food
   brush: 1100,         // brushing needed for the whole coat, in dog units
   cleanBrush: 15,

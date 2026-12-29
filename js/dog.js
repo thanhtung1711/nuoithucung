@@ -720,6 +720,16 @@ void main() {
     const ring = add(chest, axis.map(v => v * 5.5));
     const forward = [0, -axis[2], axis[1]]; // down the chest, at right angles to the collar
     return {
+      // Where it can be stroked; head and back are only there to tell the others apart
+      spots: [
+        { name: 'chin', side: 0, at: view(onHead(0, -14, 14)) },
+        { name: 'ear', side: 1, at: view(onHead(14, 10, 0)) },
+        { name: 'ear', side: -1, at: view(onHead(-14, 10, 0)) },
+        { name: 'belly', side: 0, at: view([0, p.chestY - 7, p.chestZ + 9]) },
+        { name: 'belly', side: 0, at: view(add(belly, [0, -8, 0])) },
+        { name: 'head', side: 0, at: view(onHead(0, 10, 10)) },
+        { name: 'back', side: 0, at: view(add(pelvis, [0, 9, 0])) }
+      ],
       gape: [4.4 * wide, -9.6, drop * 1.05, 15 + m],
       whiskers, head: view(head), mouth: view(onHead(0, -11.5, 22 + m)),
       headAxes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(a => toView(head, onHead(...a))),
@@ -898,10 +908,17 @@ void main() {
     over.restore();
   }
 
+  // The spot nearest to x = right, y = up from where the pet stands, in dog units
+  function spotAt(p, yaw, x, y) {
+    const big = 1 + SIZE * (p.grown || 0);
+    const far = ({ at }) => Math.hypot(at[0] * big - x, at[1] * big - y);
+    return skeleton(p, yaw).spots.reduce((a, b) => (far(b) < far(a) ? b : a));
+  }
+
   const mouthAt = (p, yaw) => skeleton(p, yaw).mouth.map(v => v * (1 + SIZE * (p.grown || 0)));
 
   return {
-    poseAt, mixPoses, draw, mouthAt, wear,
+    poseAt, mixPoses, draw, mouthAt, spotAt, wear,
     get longer() { return shape.long / 2 + shape.snout; }, // how much further the mouth reaches
     get size() { return canvas.width; },
     supported: Boolean(gl)

@@ -264,6 +264,7 @@
     const still = picked && !walk ? picked
       : inBed || (play === 'dizzy' && dizzyShare(0.3, 0.4) * (1 - dizzyShare(0.72, 0.8)) > 0.5) ? 'sleep'
       : play === 'train' ? (trick && trick.good ? TRICKS[trick.name].from : 'sit')
+      : bellyUp() ? 'sleep'
       : petted || play === 'brush' || play === 'vet' || play === 'eat' && !food || (play === 'bath' && !shaking()) ? 'sit'
       : Whims.from || (Whims.napping ? 'sleep' : idle > B.sitAfter ? 'sit' : 'stand');
     for (const name in weight) {
@@ -571,6 +572,71 @@
   let heartAt = 0;
   let hearts = [];
   const happy = spring(0);
+  let spot = null;     // the place being stroked: { name, side }
+  let rubbed = 0;      // how much another place was stroked since
+  let shown = null;    // the pose on the screen
+  const chin = spring(0), lean = spring(0), belly = spring(0), thrill = spring(0);
+  const found = new Set(); // kinds whose favourite place was found since the page was opened
+  const favourite = () => petted && spot && spot.name === Pet.kind.loves;
+  const bellyUp = () => favourite() && spot.name === 'belly';
+
+  // Moves on to another place only after some strokes there, so it does not flicker in between.
+  function stroke(e, amount) {
+    strokes = Math.min(B.petFrom * 2, strokes + amount);
+    if (!shown || bellyUp()) return; // on its back everything is belly
+    const next = Dog.spotAt(shown, yaw.value, (e.clientX - x.value) / scale, (y.value - e.clientY) / scale);
+    if (spot && next.name === spot.name && next.side === spot.side) rubbed = 0;
+    else if ((rubbed += amount) > B.petSpot) {
+      spot = next;
+      rubbed = 0;
+    }
+  }
+
+  function feelSpot(dt) {
+    if (strokes === 0) spot = null;
+    const at = name => (petted && spot && spot.name === name ? 1 : 0), loved = favourite();
+    pull(chin, at('chin') - chin.value, 7, 1, dt);
+    pull(lean, (at('ear') && spot.side) - lean.value, 7, 1, dt);
+    pull(belly, (bellyUp() ? 1 : 0) - belly.value, 6, 1, dt);
+    pull(thrill, (loved ? 1 : 0) - thrill.value, 6, 1, dt);
+    if (loved) Care.add('fun', CARE.funSpot * dt);
+    if (loved && !found.has(Pet.kind)) {
+      found.add(Pet.kind);
+      const news = `Hóa ra {dog} thích được ${SPOTS[spot.name]} nhất.`;
+      tell(news);
+      setTimeout(() => { if (told === news) tell(HINT); }, 7000);
+    }
+  }
+
+  // What the place being stroked does to the pose
+  function poseSpot(p) {
+    const kind = Pet.kind, joy = clamp(thrill.value, 0, 1), up = clamp(belly.value, 0, 1), sitting = joy * (1 - up);
+    p.headPitch += 0.38 * chin.value * (1 - up);
+    p.headRoll -= 0.3 * lean.value;       // into the hand
+    p.ear += 0.12 * Math.abs(lean.value);
+    if (up > 0.001) {                     // on its back, paws in the air
+      p.roll = Math.PI * up + 0.12 * Math.sin(time * 5) * up;
+      ['fl', 'fr', 'bl', 'br'].forEach((leg, i) => {
+        p[leg + 'Y'] += 3.5 * Math.sin(time * 6 + i * 1.7) * up;
+        p[leg + 'Z'] += (i < 2 ? -8 : 3) * up;
+      });
+      p.zzz = 0;
+      p.mouth = Math.max(p.mouth, 0.4 * up);
+      p.tongue = Math.max(p.tongue, 0.7 * up);
+    }
+    if (kind.feline) {                    // kneads
+      p.flY += 4 * Math.max(0, Math.sin(time * 5)) * sitting;
+      p.frY += 4 * Math.max(0, -Math.sin(time * 5)) * sitting;
+    } else if (kind.hops) {               // melts into the floor, ears back
+      p.headY -= 7 * sitting;
+      p.chestY -= 5 * sitting;
+      p.ear += 0.5 * sitting;
+    } else {                              // a hind leg kicks along, with breaks
+      const leg = Math.sin(yaw.value) < 0 ? 'bl' : 'br';
+      const kick = Math.sin(time * 2.2) > -0.5 ? 1 : 0.1;
+      p[leg + 'Y'] += (3 + 3 * Math.sin(time * 30)) * kick * sitting;
+    }
+  }
 
   function feelPetting(dt) {
     strokes = Math.max(0, strokes - B.petFade * dt);
@@ -578,10 +644,11 @@
     pull(happy, (petted ? 1 : 0) - happy.value, 8, 1, dt);
     if (petted) Care.add('fun', CARE.funPet * dt);
     if (petted && time > heartAt) {
-      heartAt = time + 0.35;
+      heartAt = time + (favourite() ? 0.2 : 0.35);
       addHeart();
     }
     hearts = hearts.filter(h => time - h.born < 1.4);
+    feelSpot(dt);
   }
 
   function addHeart() {
@@ -1376,6 +1443,7 @@
     }
     if (play === 'watch') p.tailSide += 0.45 * Math.sin(time * 14);
     p.grown = grown.value;
+    poseSpot(p);
     Whims.pose(p, yaw.value);
     poseTrick(p);
     p.ball = null;
@@ -1403,7 +1471,7 @@
     if (food && bowlBehind) drawBowl();
     drawHoop(false);
     const spin = doing('spin') ? Math.PI * 2 * trickShare(0.1, 0.9) : 0;
-    Dog.draw(under, over, x.value, y.value, scale, yaw.value + spin, currentPose(), time, still);
+    Dog.draw(under, over, x.value, y.value, scale, yaw.value + spin, shown = currentPose(), time, still);
     ctx = over;
     drawHoop(true);
     if (food && !bowlBehind) drawBowl();
@@ -1521,7 +1589,7 @@
     }
     if (!picked && !play) feelShaking(e, dx, moved);
     if (press) press.moved += moved;
-    if (onDog(e) && !picked && !play) strokes = Math.min(B.petFrom * 2, strokes + Math.min(moved, 40) / scale);
+    if (onDog(e) && !picked && !play) stroke(e, Math.min(moved, 40) / scale);
     canvas.style.cursor = onBall(e) ? 'grab' : onDog(e) ? 'pointer' : 'default';
   });
   canvas.addEventListener('pointerdown', e => {
