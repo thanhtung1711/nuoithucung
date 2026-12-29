@@ -1,0 +1,20 @@
+# 🐾 Nuôi Thú Cưng
+
+**Trạng thái:** bản thử đầu tiên. Một chú chó con đi theo chuột hoặc ngón tay,
+biết đứng, đi, chạy, ngồi, ngủ, sủa, nhặt bóng mang về, thích được vuốt ve.
+Có cho ăn, tắm (xà bông, xối nước, hong khô), đi ngủ và 3 thanh No, Sạch, Vui (lưu trên máy).
+Có 5 món ăn, 4 đồ chơi, 6 trò để dạy, đi dạo, hứng xương, khám bệnh, trong nhà và ngoài sân.
+Mỗi lần đi dạo về có thêm một món trong sổ sưu tập 📖 (24 món).
+Nút 🍃 ẩn hết chữ và nút, chỉ còn con vật và khung cảnh.
+Chăm đều thì con vật lớn dần. Có 6 giống: Cún, Corgi, Husky, Poodle, Mèo, Thỏ.
+Đặt tên, đổi màu lông, đeo vòng cổ và mũ bằng nút ✏️ cạnh tên.
+
+## Chạy thử
+
+**Cách 1 — mở trực tiếp:** nháy đúp `index.html`.
+
+**Cách 2 — chạy server tĩnh:**
+```bash
+python3 -m http.server 8084
+```
+Rồi mở http://localhost:8084 trong trình duyệt.

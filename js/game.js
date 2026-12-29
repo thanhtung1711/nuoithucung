@@ -1,0 +1,1589 @@
+// Moves the dog with the pointer, picks what it does, and runs the frame loop.
+// Everything that changes goes through a spring or an ease, so nothing jumps.
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const menu = document.getElementById('clips');
+  const bar = document.getElementById('bar');
+  const toolMenu = document.getElementById('tools');
+  const trickMenu = document.getElementById('tricks');
+  const foodMenu = document.getElementById('foods');
+  const toyMenu = document.getElementById('toys');
+  const ageLabel = document.getElementById('age');
+  const careMenu = document.getElementById('care');
+  const hint = document.getElementById('hint');
+  let told = HINT;
+  function tell(text) {
+    told = text;
+    hint.textContent = Pet.say(text.replace('{toy}', toy().name));
+  }
+  const B = BEHAVIOR;
+  const DEPTH = 1.6; // going up/down the screen covers more ground than it looks
+  const FACE_VIEWER = 0.6;
+  const STEP = 1 / 240; // longest step for the springs
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const ramp = ([from, to], v) => {
+    const k = clamp((v - from) / (to - from), 0, 1);
+    return k * k * (3 - 2 * k);
+  };
+  // damping 1 settles straight away, below 1 wobbles a little
+  const spring = value => ({ value, speed: 0 });
+  function pull(s, error, rate, damping, dt) {
+    s.speed += (rate * rate * error - 2 * damping * rate * s.speed) * dt;
+    s.value += s.speed * dt;
+  }
+
+  let width = 0, height = 0, scale = 1;
+  const pointer = { x: 0, y: 0 };
+  const vx = spring(0), vy = spring(0); // eased velocity, pixels per second
+  const x = spring(0), y = spring(0), yaw = spring(FACE_VIEWER);
+  const tail = spring(0), ear = spring(0), bend = spring(0), look = spring(0);
+  const weight = {}; // how much of each clip is showing
+  for (const name in DOG_CLIPS) weight[name] = spring(name === 'stand' ? 1 : 0);
+
+  let heading = FACE_VIEWER; // where the dog wants to face
+  let picked = null;         // clip chosen with the test buttons, null = free
+  let chasing = false;
+  let barkAt = -100;
+  let cycle = 0, idle = 0, time = 0, last = 0, rest = 0, saveAt = 5;
+
+  function resize() {
+    const ratio = window.devicePixelRatio || 1;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    scale = clamp(Math.min(width, height) / 400, 1.15, 2);
+    Yard.resize(width, height, scale, ratio);
+    keepBallInside();
+    if (inBed) {
+      x.value = Yard.bed().x - 9 * scale;
+      y.value = Yard.bed().y;
+    }
+  }
+
+  // The spot on the ground under the pointer, kept inside the screen.
+  function goal() {
+    return {
+      x: clamp(pointer.x, 62 * scale, Math.max(62 * scale, width - 62 * scale)),
+      y: Math.min(lowest(), Math.max(Yard.top(), pointer.y + 25 * scale))
+    };
+  }
+
+  // The dog stays above the buttons.
+  function lowest() {
+    return Math.max(Yard.top(), height - Math.max(bar.offsetHeight, Pet.panelHeight) - 22 - 8 * scale);
+  }
+
+  // Like scale, but for a grown dog a bit more
+  const grown = spring(Care.age().index / (CARE.ages.length - 1));
+  const big = () => scale * (1 + 0.12 * grown.value);
+
+  // Runs after the ball, or chases the pointer from a distance and stops next to it.
+  function move(dt) {
+    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && (Pet.panelHeight > 0 || y.value > lowest() + 3 * scale)); // only makes room for the buttons
+    const after = ['chase', 'eat', 'bed', 'tug', 'game'].includes(play) || stays;
+    if (play === 'walk') return stroll(dt);
+    const to = play === 'game' ? { x: goal().x, y: lowest() } : stays ? { x: x.value, y: Math.min(y.value, lowest()) }
+      : play === 'bed' ? Yard.bed()
+      : play === 'tug' ? beside(ball, tugging ? 30 : 12)
+      : after ? beside(play === 'eat' ? bowl : ball) : goal();
+    const dx = to.x - x.value, dy = to.y - y.value;
+    const distance = Math.hypot(dx, dy) / scale;
+    const stop = after ? 2 : B.stopDistance;
+    const start = after || play === 'return' ? stop : B.startDistance;
+    chasing = !picked && !STAYS.has(play) && !inBed && !(food && eaten) && !caught() && distance > (chasing ? stop : start);
+    near = distance;
+    // Fast when far away, slowing down on the way in
+    const top = play === 'game' ? CATCH.runSpeed : tugging ? 30 + distance : after ? BALL.chaseSpeed : B.maxSpeed;
+    const pace = chasing ? clamp((distance - stop) * (after ? 2.6 : B.slowDown), tugging ? 5 : after ? 50 : B.minSpeed, top) : 0;
+    const k = pace / (distance || 1);
+    pull(vx, dx * k - vx.value, B.paceRate, 1, dt);
+    pull(vy, dy * k - vy.value, B.paceRate, 1, dt);
+    x.speed = vx.value;
+    y.speed = vy.value;
+    x.value += x.speed * dt;
+    y.value += y.speed * dt;
+  }
+
+  // On a walk the pet stays put sideways and the street moves.
+  const strolling = spring(0); // dog units per second
+  const lane = () => clamp((y.value - Yard.top()) / Math.max(1, lowest() - Yard.top()), 0, 1);
+
+  function stroll(dt) {
+    const lead = (pointer.x - x.value) / scale - 30;
+    const wanted = lead > 0 ? clamp(lead * 1.6, 40, WALK.topSpeed) : 0;
+    pull(strolling, wanted - strolling.value, 5, 1, dt);
+    const speed = (to, from, most) => clamp((to - from) * 3, -most * scale, most * scale);
+    pull(vx, speed(width * 0.32, x.value, 190) - vx.value, B.paceRate, 1, dt);
+    pull(vy, speed(goal().y, y.value, 90) - vy.value, B.paceRate, 1, dt);
+    x.speed = vx.value;
+    y.speed = vy.value;
+    x.value += x.speed * dt;
+    y.value += y.speed * dt;
+    chasing = false;
+    for (const kind of Walk.step(strolling.value * dt, lane(), time)) {
+      Sound.play('ding');
+      if (kind === 'gift') return finishWalk();
+      Care.add('fun', WALK.fun);
+      Care.add('food', WALK.finds[kind].food);
+      addHeart();
+      tell(`{dog} đã nhặt được ${Walk.count} món.`);
+    }
+    showCare();
+  }
+
+  function finishWalk() {
+    const things = Walk.count, present = Care.findPresent();
+    Care.add('fun', WALK.funEnd);
+    changePlace();
+    setPlay(null);
+    for (let i = 0; i < 6; i++) addHeart();
+    tell(present
+      ? `Về tới nhà. Quà hôm nay là ${present.label}, đã cất vào sổ 📖 (${Care.found.length}/${Object.keys(PRESENTS).length}).`
+      : `Về tới nhà. {dog} nhặt được ${things} món.`);
+  }
+
+  // Just the pet and the scenery: every bar, text and button goes away except this one.
+  let calm = false;
+  const calmButton = document.getElementById('calm');
+  function setCalm(on) {
+    // These cannot go on without their buttons
+    if (on && (STEPS[play] || play === 'brush' || play === 'train' || (play === 'eat' && !food))) setPlay(null);
+    calm = on;
+    document.body.classList.toggle('calm', on);
+    calmButton.setAttribute('aria-pressed', String(on));
+    calmButton.title = on ? 'Hiện lại các nút' : 'Ngắm';
+    calmButton.setAttribute('aria-label', calmButton.title);
+    resize(); // the ground reaches down to the buttons, or to the edge without them
+  }
+  calmButton.addEventListener('click', () => setCalm(!calm));
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && calm) setCalm(false); });
+
+  // Indoors or outdoors, with a short fade
+  let veil = 0;
+  const showPlace = () => Yard.show(Care.facts.place, Care.found.slice(-6).map(key => PRESENTS[key].icon));
+  function changePlace() {
+    veil = 1;
+    showPlace();
+  }
+
+  function playCatch(dt) {
+    if (play !== 'game') return;
+    const before = Math.ceil(Catch.left);
+    const head = { x: x.value, y: y.value - 55 * big() };
+    for (const kind of Catch.step(dt, head, width, y.value, scale)) {
+      if (kind === 'sock') Sound.play('sneeze');
+      else {
+        Sound.play('chew');
+        Care.add('food', 1);
+      }
+      caughtAt = time;
+    }
+    if (Math.ceil(Catch.left) !== before) {
+      tell(`Điểm: ${Catch.score} · Còn ${Math.ceil(Catch.left)} giây`);
+      showCare();
+    }
+    if (Catch.left > 0) return;
+    const { score } = Catch, record = score > Care.facts.best;
+    if (record) Care.facts.best = score;
+    Care.add('fun', Math.min(25, score));
+    setPlay(null);
+    for (let i = 0; i < 5; i++) addHeart();
+    Sound.play('ding');
+    tell(record ? `Kỷ lục mới: ${score} điểm.` : `Được ${score} điểm. Kỷ lục là ${Care.facts.best} điểm.`);
+  }
+
+  function step(dt) {
+    time += dt;
+    veil = Math.max(0, veil - dt * 2);
+    move(dt);
+    moveBall(dt);
+    playFetch(dt);
+    feelPetting(dt);
+    tug(dt);
+    eat(dt);
+    bathe(dt);
+    playCatch(dt);
+    if (play === 'dizzy' && time - dizzyAt > CARE.dizzyTime) setPlay(null);
+    tufts = tufts.filter(t => time - t.born < 1.6);
+    Sound.hold('water', play === 'bath' && tool === 'rinse');
+    Sound.hold('dryer', play === 'bath' && tool === 'dry');
+    if (play === 'bed' && weight.sleep.value > 0.9 && time > snoreAt) {
+      snoreAt = time + 3.2;
+      Sound.play('snore');
+    }
+    const sadNow = !play && !petted && !picked && Care.wants();
+    pull(sad, (sadNow ? 1 : 0) - sad.value, 5, 1, dt);
+    if (play === 'bed' && near < 4) inBed = true;
+    if (inBed) { // settles in the middle of the cushion; its head sticks out to the right
+      const k = 1 - Math.exp(-5 * dt), spot = Yard.bed();
+      x.value += (spot.x - 9 * scale - x.value) * k;
+      y.value += (spot.y - y.value) * k;
+    }
+    train();
+    growUp(dt);
+    pull(night, (inBed ? 1 : 0) - night.value, 4, 1, dt);
+    if (play !== 'walk') strolling.value = strolling.speed = 0;
+    const pace = Math.hypot(x.speed / scale + strolling.value, y.speed / scale);
+    const barking = time - barkAt < DOG_CLIPS.bark.duration;
+    if (picked === 'bark' && !barking) pick(null);
+
+    // What to do
+    idle = pace > 8 || barking || picked || play || petted ? 0 : idle + dt;
+    let walk = ramp(B.walkFrom, pace), run = ramp(B.runFrom, pace);
+    if (picked) {
+      walk = picked === 'walk' || picked === 'run' ? 1 : 0;
+      run = picked === 'run' ? 1 : 0;
+    }
+    const turning = doing('spin') && trickShare(0.1, 0.9) % 1 > 0;
+    const jumping = doing('hoop') && trickShare(0.15, 0.85) % 1 > 0;
+    if (turning || jumping) walk = 1;
+    if (jumping) run = 1;
+    const still = picked && !walk ? picked
+      : inBed || (play === 'dizzy' && dizzyShare(0.3, 0.4) * (1 - dizzyShare(0.72, 0.8)) > 0.5) ? 'sleep'
+      : play === 'train' ? (trick && trick.good ? TRICKS[trick.name].from : 'sit')
+      : petted || play === 'brush' || play === 'vet' || play === 'eat' && !food || (play === 'bath' && !shaking()) ? 'sit'
+      : idle > B.sleepAfter ? 'sleep' : idle > B.sitAfter ? 'sit' : 'stand';
+    for (const name in weight) {
+      let wanted = 0;
+      if (name === 'run') wanted = walk * run;
+      else if (name === 'walk') wanted = walk * (1 - run);
+      else if (name === 'bark') wanted = barking ? 1.5 * (1 - walk) : 0;
+      else if (name === still) wanted = 1 - walk;
+      if (name === 'stand' && still === 'bark') wanted = 0.01;
+      const w = weight[name];
+      pull(w, wanted - w.value, name === 'sit' || name === 'sleep' ? 9 : 16, 1, dt);
+    }
+
+    // Step cycles follow the distance covered, so paws do not slide
+    const stride = name => 2 * DOG_CLIPS[name].reach / DOG_CLIPS[name].duty;
+    const effort = picked && walk ? DOG_CLIPS[picked].speed : turning ? 70 : jumping ? 190 : pace;
+    const rate = effort / (stride('walk') + (stride('run') - stride('walk')) * run);
+    cycle += dt * rate / (1 + (rate / B.maxCycles) ** 4) ** 0.25;
+
+    // Facing
+    if (picked) {
+      heading = Math.atan2(pointer.x - x.value, (pointer.y + 25 * scale - y.value) * DEPTH + 1);
+      rest = 0;
+    } else if (play === 'walk') {
+      heading = Math.PI / 2 - 0.25;
+      if (strolling.value > 14) heading = Math.atan2(x.speed + strolling.value * scale, y.speed * DEPTH);
+      rest = 0;
+    } else if (doing('hoop')) {
+      heading = trick.side * Math.PI / 2;
+      rest = 0;
+    } else if (play === 'watch' || play === 'tug' || play === 'chase' || caught()) {
+      heading = Math.atan2(ball.x - x.value, (ball.y - y.value) * DEPTH);
+      rest = 0;
+    } else if (play === 'eat' && food) {
+      heading = Math.atan2(bowl.x - x.value, (bowl.y - y.value) * DEPTH);
+      rest = 0;
+    } else if (inBed || play === 'eat' || play === 'train' || play === 'brush' || play === 'vet' || play === 'dizzy' || (!play && Pet.panelHeight > 0)) { // shows its face
+      heading = !inBed && wrap(yaw.value) < 0 ? -FACE_VIEWER : FACE_VIEWER;
+      rest = 0;
+    } else if (pace > 14) {
+      heading = Math.atan2(x.speed, y.speed * DEPTH);
+      rest = 0;
+    } else if ((rest += dt) > 0.8) {
+      heading = wrap(yaw.value) < 0 ? -FACE_VIEWER : FACE_VIEWER;
+    }
+    const turn = wrap(heading - yaw.value);
+    // Slow turn when settling, quick turn when following
+    pull(yaw, clamp(turn, -1.8, 1.8), rest > 0.8 ? 5 : B.turnRate, 1, dt);
+
+    // Follow-through: head leads the turn, hips and tail trail behind it
+    // At rest the head glances at the pointer instead
+    const glance = wrap(Math.atan2(pointer.x - x.value, (pointer.y + 50 * scale - y.value) * DEPTH) - yaw.value);
+    const wanted = !picked && idle > 0.3 && idle < B.sleepAfter
+      ? clamp(glance, -0.6, 0.6) * clamp(3 - Math.abs(glance), 0, 1) // ignores what is right behind
+      : clamp(turn, -0.9, 0.9) * 0.55;
+    pull(look, wanted - look.value, 9, 1, dt);
+    pull(bend, clamp(yaw.speed * 0.7, -6, 6) - bend.value, 13, 0.8, dt);
+    pull(tail, clamp(yaw.speed * 0.13, -1, 1) - tail.value, 11, 0.35, dt);
+    pull(ear, 0.25 * run + clamp(-y.speed / scale / 900, -0.1, 0.2) - ear.value, 13, 0.35, dt);
+  }
+
+  // ---------- Ball ----------
+
+  // x, y is the spot on the floor (screen pixels), h the height above it.
+  const ball = { x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, turn: 0 };
+  // null = follow the pointer, 'watch' = ball in the hand,
+  // 'chase' = run after it, 'return' = bring it back
+  // 'tug' = pull the rope together,
+  // and the care ones: 'eat', 'bath', 'brush', 'train', 'dizzy', 'bed',
+  // 'vet', 'walk' and 'game'
+  let play = null;
+  const STAYS = new Set(['watch']); // does not walk
+  const HOLDS = new Set(['bath', 'vet', 'brush', 'train', 'dizzy']); // only steps aside for the buttons
+  const caring = () => HOLDS.has(play) || ['eat', 'bed', 'walk', 'game'].includes(play);
+  const toy = () => TOYS[Care.facts.toy];
+  let carried = null; // ball in the mouth: how far it still is from its place there
+  let near = 0;       // distance to where the dog is heading, in dog units
+  let close = 0;      // seconds spent right next to the ball
+  const reach = spring(0);
+  const caught = () => play === 'return' && time - caughtAt < 0.18;
+  let caughtAt = -100;
+
+  // Where to stand so that the mouth, not the belly, ends up at the spot.
+  function beside(spot, gap = 0) {
+    const angle = Math.atan2(spot.x - x.value, (spot.y - y.value) * DEPTH);
+    return {
+      x: spot.x - Math.sin(angle) * (44 + gap + Dog.longer + 8 * grown.value) * big(),
+      y: spot.y - Math.cos(angle) * (44 + gap + Dog.longer + 8 * grown.value) * big() / DEPTH
+    };
+  }
+
+  const floor = () => ({
+    left: 14 * scale, right: width - 14 * scale,
+    top: Yard.top(), bottom: height - bar.offsetHeight - 22 - 8 * scale
+  });
+
+  function keepBallInside() {
+    const f = floor();
+    if (ball.x < f.left || ball.x > f.right) ball.vx *= -toy().bounce;
+    if (ball.y < f.top || ball.y > f.bottom) ball.vy *= -toy().bounce;
+    ball.x = clamp(ball.x, f.left, f.right);
+    ball.y = clamp(ball.y, f.top, Math.max(f.top, f.bottom));
+  }
+
+  function holdBall() {
+    ball.vx = ball.vy = ball.vh = 0;
+    ball.x = pointer.x;
+    ball.y = pointer.y + (24 + BALL.radius) * scale;
+    keepBallInside();
+    ball.h = Math.max(0, ball.y - BALL.radius * scale - pointer.y);
+  }
+
+  function throwBall(speedX, speedY) {
+    const speed = Math.hypot(speedX, speedY), most = toy().maxThrow * scale;
+    const k = speed > most ? most / speed : 1;
+    ball.vx = speedX * k;
+    ball.vy = speedY * k * 0.7;
+    ball.vh = speed * k * 0.45;
+    play = 'chase';
+    close = 0;
+  }
+
+  function moveBall(dt) {
+    if (carried || play === 'watch' || play === 'tug') return;
+    const beforeX = ball.x;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.h += ball.vh * dt;
+    ball.vh -= toy().gravity * scale * dt;
+    if (ball.h <= 0) {
+      if (ball.vh < -45 * scale) Sound.play('bounce', Math.min(1, -ball.vh / scale / 260));
+      ball.h = 0;
+      ball.vh = ball.vh < -45 * scale ? -ball.vh * toy().bounce : 0;
+      const slow = Math.exp(-toy().roll * dt);
+      ball.vx *= slow;
+      ball.vy *= slow;
+      if (Math.hypot(ball.vx, ball.vy) < 5 * scale) ball.vx = ball.vy = 0;
+    }
+    keepBallInside();
+    ball.turn += (ball.x - beforeX) / (BALL.radius * scale);
+  }
+
+  function playFetch(dt) {
+    let down = 0;
+    if (play === 'chase' && ball.h < 16 * scale && near < 30) {
+      down = 1;
+      close += dt;
+      const mouth = Dog.mouthAt(currentPose(), yaw.value);
+      const gapX = (ball.x - x.value) / scale - mouth[0];
+      const gapY = (y.value - ball.y + ball.h) / scale + BALL.radius - mouth[1];
+      if (Math.hypot(gapX, gapY) < 14 || close > 1.4) {
+        carried = { x: gapX, y: gapY };
+        play = 'return';
+        caughtAt = time;
+        Care.add('fun', CARE.funCatch);
+        ball.vx = ball.vy = ball.vh = 0;
+      }
+    } else if (caught() || (food && eaten)) down = 1;
+    pull(reach, down - reach.value, 15, 1, dt);
+
+    if (!carried) return;
+    const settle = Math.exp(-14 * dt); // the ball slides into place in the mouth
+    carried.x *= settle;
+    carried.y *= settle;
+    const slow = Math.hypot(x.speed, y.speed) < 14 * scale;
+    if (play === 'return' && !caught() && !chasing && slow) dropBall();
+  }
+
+  function dropBall() {
+    const mouth = Dog.mouthAt(currentPose(), yaw.value);
+    const ahead = Math.cos(yaw.value);
+    ball.x = x.value + mouth[0] * scale;
+    ball.y = y.value + ahead * 15 * scale + 2;
+    ball.h = Math.max(0, ball.y - y.value + (mouth[1] - BALL.radius) * scale);
+    ball.vx = Math.sin(yaw.value) * 30 * scale;
+    ball.vy = ahead * 14 * scale;
+    ball.vh = 0;
+    carried = null;
+    play = null;
+    keepBallInside();
+  }
+
+  // ---------- Tug of war ----------
+
+  let tugging = false; // the dog has the other end of the rope
+  let pulled = 0;      // 0 to 1: when full, the dog wins
+  let growlAt = 0;
+
+  function tug(dt) {
+    if (play !== 'tug') {
+      tugging = false;
+      return;
+    }
+    if (!tugging) {
+      if (near > 10) return;
+      tugging = true;
+      pulled = 0;
+    }
+    pulled += dt * 0.04;
+    if (time > growlAt) {
+      growlAt = time + 0.75;
+      Sound.play('growl');
+    }
+    if (pulled >= 1) winRope();
+  }
+
+  function winRope() {
+    carried = { x: 0, y: 0 };
+    play = 'return';
+    caughtAt = time;
+    tugging = false;
+    Care.add('fun', CARE.funCatch);
+    for (let i = 0; i < 3; i++) addHeart();
+  }
+
+  function drawRope() {
+    const mouth = Dog.mouthAt(currentPose(), yaw.value);
+    const mx = x.value + mouth[0] * scale, my = y.value - mouth[1] * scale;
+    const sag = 10 * scale * (1 - pulled);
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const [extra, colour] of [[5, DOG_COLORS.sticker], [0, toy().color]]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = (4.5 + extra) * scale;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.quadraticCurveTo((mx + pointer.x) / 2, (my + pointer.y) / 2 + sag, pointer.x, pointer.y);
+      ctx.stroke();
+      circle(pointer.x, pointer.y, (4.5 + extra / 2) * scale, colour);
+    }
+    ctx.restore();
+  }
+
+  // Outline of the toy lying on the ground; grow = extra width for the sticker edge
+  function toyShape(grow, r) {
+    const kind = Care.facts.toy;
+    ctx.beginPath();
+    if (kind === 'ball') ctx.arc(0, 0, r + grow, 0, Math.PI * 2);
+    else if (kind === 'disc') ctx.ellipse(0, r * 0.4, r * 1.7 + grow, r * 0.62 + grow, 0, 0, Math.PI * 2);
+    else {
+      const knob = kind === 'bone' ? 3.2 : 3.8, thick = kind === 'bone' ? 2.4 : 2.1, half = kind === 'bone' ? 9 : 10;
+      ctx.roundRect(-half, r * 0.4 - thick - grow, half * 2, (thick + grow) * 2, thick);
+      for (const side of [-1, 1]) for (const dy of kind === 'bone' ? [-2.4, 2.4] : [0]) {
+        ctx.moveTo(side * half + knob + grow, r * 0.4 + dy);
+        ctx.arc(side * half, r * 0.4 + dy, knob + grow, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  }
+
+  function drawBall() {
+    if (tugging) return;
+    const r = BALL.radius, up = ball.h / scale;
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = `rgba(${DOG_COLORS.shadow}, ${0.24 / (1 + up / 40)})`;
+    ctx.beginPath();
+    ctx.ellipse(2, 0, r * (1.15 + up / 120), r * (0.5 + up / 240), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(0, -up - r);
+    ctx.fillStyle = DOG_COLORS.sticker;
+    toyShape(2.6, r);
+    ctx.fillStyle = toy().color;
+    toyShape(0, r);
+    if (Care.facts.toy !== 'ball') {
+      if (Care.facts.toy === 'disc') {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.3, r * 1.1, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    ctx.clip();
+    ctx.save();
+    ctx.rotate(ball.turn);
+    ctx.strokeStyle = DOG_COLORS.sticker;
+    ctx.lineWidth = 1.3;
+    for (const side of [1, -1]) {
+      ctx.beginPath();
+      ctx.arc(side * r * 1.35, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const shade = ctx.createRadialGradient(-r * 0.4, -r * 0.5, r * 0.3, 0, 0, r * 1.1);
+    shade.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+    shade.addColorStop(0.5, 'rgba(90, 80, 0, 0)');
+    shade.addColorStop(1, 'rgba(90, 80, 0, 0.35)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+  }
+
+  // ---------- Petting ----------
+
+  let strokes = 0;     // how much the dog was stroked lately
+  let petted = false;
+  let heartAt = 0;
+  let hearts = [];
+  const happy = spring(0);
+
+  function feelPetting(dt) {
+    strokes = Math.max(0, strokes - B.petFade * dt);
+    petted = !picked && !play && strokes > (petted ? 15 : B.petFrom);
+    pull(happy, (petted ? 1 : 0) - happy.value, 8, 1, dt);
+    if (petted) Care.add('fun', CARE.funPet * dt);
+    if (petted && time > heartAt) {
+      heartAt = time + 0.35;
+      addHeart();
+    }
+    hearts = hearts.filter(h => time - h.born < 1.4);
+  }
+
+  function addHeart() {
+    hearts.push({ x: x.value + (Math.random() - 0.5) * 50 * scale, y: y.value - (66 + 8 * grown.value) * big(), born: time });
+  }
+
+  function drawHearts() {
+    for (const heart of hearts) {
+      const t = (time - heart.born) / 1.4;
+      const size = 6.5 * scale * Math.min(1, t * 6);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (1 - t) * 2.5);
+      ctx.translate(heart.x + Math.sin(t * 7 + heart.born) * 5 * scale, heart.y - 34 * scale * t);
+      ctx.scale(size, size);
+      ctx.beginPath();
+      ctx.moveTo(0, 1);
+      ctx.bezierCurveTo(-1.6, 0, -1.2, -1.2, -0.5, -1.1);
+      ctx.bezierCurveTo(-0.2, -1.05, 0, -0.8, 0, -0.55);
+      ctx.bezierCurveTo(0, -0.8, 0.2, -1.05, 0.5, -1.1);
+      ctx.bezierCurveTo(1.2, -1.2, 1.6, 0, 0, 1);
+      ctx.closePath();
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 0.55;
+      ctx.strokeStyle = DOG_COLORS.sticker;
+      ctx.stroke();
+      ctx.fillStyle = DOG_COLORS.tongue;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // ---------- Care ----------
+
+  const bowl = { x: 0, y: 0 };
+  let eaten = 0;      // seconds of eating so far
+  let chewAt = 0, scrubAt = 0, snoreAt = 0; // when each sound may play next
+  let food = null;    // what is in the bowl; null while choosing
+  let toysOpen = false;
+  let foam = [];      // soap bubbles, placed relative to the dog
+  let drops = [];     // water flying off
+  let shakeAt = -10;
+  let inBed = false;  // reached the cushion
+  const sad = spring(0), night = spring(0);
+
+  function setPlay(next) {
+    play = next;
+    food = null;
+    toysOpen = false;
+    foam = [];
+    if (next !== 'bed') inBed = false;
+    near = Infinity;
+    Care.asleep = next === 'bed';
+    document.getElementById('open-book').hidden = next === 'walk' || next === 'game'; // those do not pause
+    calmButton.hidden = next === 'game'; // needs its score
+    tool = null;
+    tell((CARE_ACTIONS[next] && CARE_ACTIONS[next].hint) || HINT);
+    trick = null;
+    brushed = 0;
+    showCare();
+    showTools();
+    showTricks();
+    Care.save();
+  }
+
+  function showCare() {
+    for (const b of careMenu.children) {
+      const name = b.dataset.action;
+      b.setAttribute('aria-pressed', String(name === play || (name === 'toys' && toysOpen)));
+      b.style.setProperty('--done', `${Math.round(100 * (name !== play ? 0 : name === 'brush' ? brushed : name === 'walk' ? Walk.share : name === 'game' ? 1 - Catch.left / CATCH.time : 0))}%`);
+      if (name === 'home') b.replaceChildren(...faceOf(Care.facts.place === 'room' ? { icon: '🌳', label: 'Ra sân' } : CARE_ACTIONS.home));
+    }
+    foodMenu.hidden = play !== 'eat' || Boolean(food);
+    for (const b of foodMenu.children) b.classList.toggle('loved', Care.facts.tasted && b.dataset.food === Care.facts.favourite);
+    toyMenu.hidden = !toysOpen;
+    for (const b of toyMenu.children) b.setAttribute('aria-pressed', String(b.dataset.toy === Care.facts.toy));
+  }
+
+  // Picture and text of a care button
+  function faceOf({ icon, label }) {
+    const picture = document.createElement('span');
+    picture.textContent = icon;
+    return [picture, label];
+  }
+
+  function startCare(name) {
+    if (picked) pick(null);
+    if (play === 'eat' && food) return; // let it finish
+    if (name === 'toys') {
+      const open = !toysOpen;
+      if (caring()) setPlay(null);
+      toysOpen = open;
+      return showCare();
+    }
+    if (name === 'home') {
+      Care.facts.place = Care.facts.place === 'room' ? 'yard' : 'room';
+      changePlace();
+      return setPlay(null);
+    }
+    if (play === 'walk') changePlace(); // goes home
+    if (play === name) return setPlay(null);        // same button again = stop
+    if (carried) dropBall();
+    strokes = 0;
+    if (STEPS[name]) startSteps(name);
+    else setPlay(name);
+    if (name === 'game') Catch.start();
+    if (name === 'walk') {
+      Walk.start();
+      veil = 1;
+      pointer.x = width * 0.32; // waits until the player leads the way
+    }
+  }
+
+  function chooseToy(name) {
+    if (play === 'watch' || play === 'tug') return;
+    if (carried) dropBall();
+    play = null;
+    Care.facts.toy = name;
+    Care.save();
+    toysOpen = false;
+    ball.vh = 90 * scale; // a little hop shows where the new toy is
+    tell(toy().hint || HINT);
+    showCare();
+  }
+
+  function serve(name) {
+    if (play !== 'eat' || food) return;
+    const side = x.value < width / 2 ? 1 : -1; // where there is more room
+    bowl.x = x.value + side * 85 * scale;
+    bowl.y = Math.min(y.value + 3 * scale, height - bar.offsetHeight - 30);
+    eaten = 0;
+    near = Infinity;
+    food = name;
+    tell('{dog} đang ăn ngon lành.');
+    showCare();
+  }
+
+  function eat(dt) {
+    if (!food || (!eaten && near > 5)) return;
+    eaten += dt;
+    Care.add('food', FOODS[food].food * dt / CARE.mealTime);
+    if (time > chewAt) {
+      chewAt = time + 0.33;
+      Sound.play('chew');
+    }
+    if (eaten < CARE.mealTime) return;
+    const loved = food === Care.facts.favourite;
+    for (let i = 0; i < (loved ? 8 : 3); i++) addHeart();
+    if (loved) {
+      Care.add('fun', CARE.funFavourite);
+      Care.facts.tasted = true;
+      Sound.play('ding');
+    }
+    const what = FOODS[food].label.toLowerCase();
+    setPlay(null);
+    if (loved) tell(`Hóa ra món {dog} thích nhất là ${what}.`);
+  }
+
+  // ---------- Brushing ----------
+
+  let brushed = 0;    // 0 to 1
+  let tufts = [];     // loose hair flying off
+  let shineAt = -100;
+
+  function brush(e, moved) {
+    if (!onDog(e) || moved < 1) return;
+    brushed += Math.min(moved, 40) / scale / CARE.brush;
+    if (time > scrubAt) {
+      scrubAt = time + 0.16;
+      Sound.play('scrub');
+      tufts.push({ x: e.clientX, y: e.clientY, side: Math.random() - 0.5, born: time });
+    }
+    if (brushed < 1) return showCare();
+    Care.add('clean', CARE.cleanBrush);
+    Care.add('fun', CARE.funBrush);
+    for (let i = 0; i < 4; i++) addHeart();
+    shineAt = time;
+    Sound.play('ding');
+    setPlay(null);
+    tell('Lông {dog} mượt và bóng hẳn lên.');
+  }
+
+  function drawBrushing() {
+    for (const t of tufts) {
+      const age = (time - t.born) / 1.6;
+      ctx.save();
+      ctx.globalAlpha = 1 - age;
+      ctx.translate(t.x + (t.side * 90 * age + 8 * Math.sin(age * 9)) * scale, t.y + (30 * age * age - 14 * age) * scale);
+      ctx.rotate(t.side * 6 + age * 2);
+      ctx.strokeStyle = Pet.fur;
+      ctx.lineWidth = 1.7 * scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const r of [3, 5]) {
+        ctx.moveTo(r * scale, 0);
+        ctx.arc(0, 0, r * scale, 0, 2.2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    const shine = time - shineAt;
+    if (shine < 6) {
+      for (let i = 0; i < 4; i++) {
+        const t = (shine * 0.8 + i / 4) % 1;
+        ctx.globalAlpha = Math.sin(Math.PI * t) * Math.min(1, 6 - shine);
+        emoji('✨', x.value + Math.sin(i * 2.4 + Math.floor(shine * 0.8 + i / 4)) * 34 * big(), y.value - (20 + i * 15) * big(), 12);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (play !== 'brush') return;
+    const spot = aimed ? pointer : { x: x.value + 58 * big(), y: y.value - 50 * big() };
+    ctx.save();
+    ctx.translate(spot.x, spot.y);
+    ctx.rotate(-0.5);
+    ctx.scale(scale, scale);
+    for (const [extra, back, bristle] of [[2.6, DOG_COLORS.sticker, DOG_COLORS.sticker], [0, '#C98A4B', '#6B4630']]) {
+      ctx.fillStyle = bristle;
+      ctx.beginPath();
+      ctx.roundRect(-13 - extra, -2, 26 + extra * 2, 9 + extra, 2);
+      ctx.fill();
+      ctx.fillStyle = back;
+      ctx.beginPath();
+      ctx.roundRect(-15 - extra, -7 - extra, 30 + extra * 2, 8 + extra * 2, 4);
+      ctx.roundRect(12, -5.5 - extra, 24 + extra, 5 + extra * 2, 2.5);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------- Dizzy ----------
+
+  let dizzyAt = -100;
+  let shakes = [];    // recent pointer moves
+  const dizzyShare = (from, to) => ramp([from, to], (time - dizzyAt) / CARE.dizzyTime);
+
+  // Shaking the pointer hard from side to side makes the dog dizzy.
+  function feelShaking(e, dx, moved) {
+    shakes.push({ dx, moved, at: e.timeStamp });
+    shakes = shakes.filter(s => e.timeStamp - s.at < 900);
+    let turns = 0, before = 0, path = 0;
+    for (const s of shakes) {
+      path += s.moved;
+      if (Math.abs(s.dx) < 3) continue;
+      if (s.dx * before < 0) turns++;
+      before = s.dx;
+    }
+    if (turns < 5 || path / scale < CARE.dizzyFrom || time - dizzyAt < CARE.dizzyTime + 3) return;
+    shakes = [];
+    strokes = 0;
+    dizzyAt = time;
+    setPlay('dizzy');
+    tell('{dog} chóng mặt rồi, để yên một chút.');
+    Sound.play('dizzy');
+    Care.add('fun', 3);
+  }
+
+  function drawDizzy() {
+    if (play !== 'dizzy') return;
+    const lying = dizzyShare(0.3, 0.42) * (1 - dizzyShare(0.72, 0.85));
+    ctx.globalAlpha = 1 - dizzyShare(0.85, 1);
+    for (let i = 0; i < 4; i++) {
+      const a = time * 4.5 + i * Math.PI / 2;
+      emoji('⭐', x.value + (Math.cos(a) * 27 + lying * 16 * Math.sin(yaw.value)) * big(),
+        y.value - (80 - 36 * lying - Math.sin(a) * 7) * big(), 14 + Math.sin(a) * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- Bath and vet: one tool after the other ----------
+
+  let stage = 0;      // index of the step to do now
+  let tool = null;    // what the pointer holds; null = the next button is waiting
+  let progress = 0;   // of this step, 0 to 1
+  let aimed = false;  // the pointer came back to the dog after pressing a button
+  let beatAt = 0;
+  let foamAtStart = 0, spray = 0, wet = 0;
+  const shaking = () => time - shakeAt < CARE.shakeTime;
+
+  const STEPS = { bath: BATH_STEPS, vet: VET_STEPS };
+  let steps = BATH_STEPS;
+
+  function startSteps(name) {
+    steps = STEPS[name];
+    toolMenu.replaceChildren();
+    fillMenu(toolMenu, 'tool', steps.map(step => [step.tool, step]), takeTool);
+    stage = progress = 0;
+    shakeAt = -10;
+    setPlay(name);
+    takeTool(steps[0].tool);
+  }
+
+  function takeTool(name) {
+    if (!STEPS[play] || steps[stage].tool !== name) return;
+    tool = name;
+    aimed = false;
+    foamAtStart = foam.length;
+    tell(steps[stage].hint);
+    showTools();
+  }
+
+  function showTools() {
+    toolMenu.hidden = !STEPS[play];
+    if (!toolMenu.hidden) steps.forEach((step, i) => {
+      const b = toolMenu.children[i];
+      b.disabled = i !== stage;
+      b.className = i === stage && !tool ? 'next' : '';
+      b.setAttribute('aria-pressed', String(step.tool === tool));
+      b.style.setProperty('--done', `${Math.round(i < stage ? 100 : i === stage ? progress * 100 : 0)}%`);
+    });
+  }
+
+  function addDrop(dx, dy, vx, vy, r) {
+    drops.push({ x: dx, y: dy, vx: vx * scale, vy: vy * scale, r, born: time, floor: y.value + (Math.random() * 14 - 4) * scale });
+  }
+
+  function finishStep() {
+    const done = tool;
+    stage++;
+    progress = 0;
+    tool = null;
+    if (done === 'rinse') { // shakes the water off before drying
+      foam = [];
+      shakeAt = time;
+      Sound.play('shake');
+      for (let i = 0; i < 45; i++) {
+        const side = Math.random() - 0.5;
+        addDrop(x.value + side * 50 * scale, y.value - (15 + Math.random() * 50) * scale, side * 420, -40 - Math.random() * 120, 1.2 + Math.random() * 1.8);
+      }
+    }
+    if (done === 'pill') {
+      Care.add('fun', 5);
+      for (let i = 0; i < 5; i++) addHeart();
+      Sound.play('ding');
+      setPlay(null);
+      tell('{dog} hoàn toàn khỏe mạnh. Viên vừa rồi chỉ là vitamin.');
+      return;
+    }
+    if (stage === steps.length) {
+      wet = 0;
+      Care.add('fun', CARE.funDry);
+      for (let i = 0; i < 4; i++) addHeart();
+      setPlay(null);
+      return;
+    }
+    const result = done === 'listen' ? 'Nhịp tim đều, rất tốt.'
+      : done === 'warm' ? '38,5 độ, bình thường.' : 'Xong.';
+    tell(`${result} Tiếp theo: ${steps[stage].icon} ${steps[stage].label}.`);
+    showTools();
+  }
+
+  function scrub(e, moved) {
+    if (tool !== 'soap' || !onDog(e)) return;
+    progress += Math.min(moved, 40) / scale / CARE.scrub;
+    if (moved > 3 && time > scrubAt) {
+      scrubAt = time + 0.12;
+      Sound.play('scrub');
+    }
+    if (moved > 3 && foam.length < 70) {
+      foam.push({
+        x: (e.clientX - x.value) / scale + (Math.random() - 0.5) * 16,
+        y: (e.clientY - y.value) / scale + (Math.random() - 0.5) * 16,
+        r: 3 + Math.random() * 5, born: time
+      });
+    }
+    if (progress >= 1) finishStep();
+    else showTools();
+  }
+
+  // Where the tool is: at the pointer, or waiting beside the dog.
+  function toolSpot() {
+    const spot = aimed ? { x: pointer.x, y: pointer.y } : { x: x.value + 62 * big(), y: y.value - 60 * big() };
+    if (tool === 'rinse') spot.y = Math.min(spot.y, y.value - (92 + 6 * grown.value) * big()); // always above the dog
+    return spot;
+  }
+
+  function bathe(dt) {
+    if (wet > 0 && Math.random() < 7 * wet * dt) { // drips
+      addDrop(x.value + (Math.random() - 0.5) * 44 * scale, y.value - (12 + Math.random() * 25) * scale, 0, 10, 1.3);
+    }
+    if (play !== 'bath') wet = Math.max(0, wet - dt / 10);
+    if (!STEPS[play] || !tool || tool === 'soap') return;
+    const spot = toolSpot();
+    if (tool === 'rinse') {
+      for (spray += 110 * dt; spray > 1; spray--) {
+        addDrop(spot.x + (Math.random() - 0.5) * 24 * scale, spot.y + 5 * scale, (Math.random() - 0.5) * 20, 130, 1.1 + Math.random());
+      }
+    }
+    const reaches = aimed && Math.abs(pointer.x - x.value) < 48 * big() &&
+      pointer.y > y.value - 150 * big() && pointer.y < y.value + 15 * scale;
+    if (!reaches || shaking()) return;
+    if (tool === 'rinse') {
+      progress += dt / CARE.rinseTime;
+      wet = Math.max(wet, Math.min(1, progress * 1.5));
+      Care.add('clean', Math.max(0, Math.min(1, progress) * 100 - Care.level.clean));
+      // Foam goes first where the water falls
+      const under = (spot.x - x.value) / scale;
+      while (foam.length > Math.max(0, foamAtStart * (1 - progress))) {
+        let first = 0;
+        foam.forEach((f, i) => { if (Math.abs(f.x - under) < Math.abs(foam[first].x - under)) first = i; });
+        foam.splice(first, 1);
+      }
+    } else if (play === 'vet') {
+      progress += dt / CARE.vetTime;
+      if (tool === 'listen' && time > beatAt) {
+        beatAt = time + 0.75;
+        Sound.play('beat');
+      }
+    } else {
+      progress += dt / CARE.dryTime;
+      wet = Math.min(wet, 1 - progress);
+    }
+    if (progress >= 1) finishStep();
+    else showTools();
+  }
+
+  function drawVetTool(spot) {
+    emoji(steps[stage].icon, spot.x, spot.y, tool === 'pill' ? 20 : 28);
+    if (tool !== 'listen' || beatAt - time <= 0) return;
+    const t = 1 - (beatAt - time) / 0.75; // rings spreading with each heart beat
+    ctx.strokeStyle = `rgba(232, 105, 125, ${1 - t})`;
+    ctx.lineWidth = 3 * scale;
+    ctx.beginPath();
+    ctx.arc(spot.x, spot.y, (12 + 26 * t) * scale, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function drawTool() {
+    if (!STEPS[play] || !tool) return;
+    const spot = toolSpot();
+    if (play === 'vet') return drawVetTool(spot);
+    if (tool === 'soap') return emoji('🧽', spot.x + (aimed ? 12 : 0) * scale, spot.y + (aimed ? 12 : 0) * scale, 24);
+    ctx.save();
+    ctx.lineCap = ctx.lineJoin = 'round';
+    if (tool === 'rinse') {
+      ctx.translate(spot.x, spot.y);
+      ctx.scale(scale, scale);
+      for (const [extra, colour] of [[5, DOG_COLORS.sticker], [0, '#8FA3AD']]) {
+        ctx.strokeStyle = ctx.fillStyle = colour;
+        ctx.lineWidth = 6 + extra;
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.quadraticCurveTo(4, -24, 26, -26);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-14, 2);
+        ctx.quadraticCurveTo(-11, -9, 0, -9);
+        ctx.quadraticCurveTo(11, -9, 14, 2);
+        ctx.closePath();
+        ctx.lineWidth = 2 + extra;
+        ctx.stroke();
+        ctx.fill();
+      }
+    } else {
+      const side = spot.x < x.value ? -1 : 1; // blows towards the dog
+      ctx.translate(spot.x + side * 26 * scale, spot.y);
+      ctx.scale(-side * scale, scale);
+      for (const [extra, body, grip] of [[5, DOG_COLORS.sticker, DOG_COLORS.sticker], [0, '#E8697D', '#B8475B']]) {
+        ctx.strokeStyle = grip;
+        ctx.lineWidth = 7 + extra;
+        ctx.beginPath();
+        ctx.moveTo(-3, 4);
+        ctx.lineTo(-6, 21);
+        ctx.stroke();
+        ctx.strokeStyle = body;
+        ctx.lineWidth = 11 + extra;
+        ctx.beginPath();
+        ctx.moveTo(-1, 0);
+        ctx.lineTo(13, 0);
+        ctx.stroke();
+        circle(-3, 0, 9.5 + extra / 2, body);
+      }
+      circle(-3, 0, 4, '#B8475B');
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { // warm air
+        const t = (time * 2.2 + i / 3) % 1;
+        ctx.strokeStyle = `rgba(240, 150, 80, ${0.75 * Math.sin(Math.PI * t)})`;
+        ctx.beginPath();
+        for (let j = 0; j <= 8; j++) ctx.lineTo(23 + t * 16 + j * 1.8, (i - 1) * 7 + 1.8 * Math.sin(j * 0.8 + time * 12));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------- Tricks ----------
+
+  let trick = null;      // { name, at, good } while trying one
+  let puzzledLast = false;
+  const doing = name => trick && trick.good && trick.name === name;
+  const trickTime = () => (trick.good ? TRICKS[trick.name].time : TRAINING.confused);
+  // Eased 0 to 1 between two moments of the trick
+  const trickShare = (from, to) => ramp([from, to], (time - trick.at) / trickTime());
+
+  function showTricks() {
+    trickMenu.hidden = play !== 'train';
+    for (const b of trickMenu.children) {
+      b.disabled = Boolean(trick);
+      b.setAttribute('aria-pressed', String(Boolean(trick) && trick.name === b.dataset.trick));
+      b.style.setProperty('--done', `${Care.skill[b.dataset.trick] * 20}%`);
+    }
+  }
+
+  function tryTrick(name) {
+    if (play !== 'train' || trick) return;
+    // Never puzzled twice in a row, so practice always pays off
+    const good = puzzledLast || Math.random() < TRAINING.chance[Care.skill[name]];
+    puzzledLast = !good;
+    const side = x.value < width / 2 ? 1 : -1;
+    const room = (side > 0 ? width - x.value : x.value) - 62 * scale;
+    trick = { name, at: time, good, side, x: x.value, span: Math.min(150 * scale, room) };
+    if (good && name === 'hoop') Sound.play('whoosh');
+    tell('{dog} đang thử...');
+    showTricks();
+  }
+
+  function train() {
+    if (doing('hoop')) x.value = trick.x + trick.side * trick.span * trickShare(0.15, 0.85);
+    if (!trick || time - trick.at < trickTime()) return;
+    const { name, good } = trick;
+    trick = null;
+    if (good) {
+      const before = Care.skill[name];
+      Care.skill[name] = Math.min(5, before + 1);
+      Care.add('fun', TRAINING.fun);
+      Sound.play('ding');
+      for (let i = 0; i < 3; i++) addHeart();
+      const what = TRICKS[name].label.toLowerCase();
+      tell(before === 4 ? `{dog} đã thành thạo trò ${what}.` : `{dog} làm được trò ${what} rồi.`);
+      Care.save();
+    } else tell('{dog} chưa hiểu lắm. Thử lại lúc nào cũng được.');
+    showTricks();
+  }
+
+  function poseTrick(p) {
+    if (!trick) return;
+    if (!trick.good) {
+      const on = trickShare(0, 0.2) * (1 - trickShare(0.8, 1));
+      p.headRoll += 0.42 * on;
+      p.headYaw -= 0.1 * on;
+      p.ear += 0.15 * on;
+      p.mouth *= 1 - on;
+      p.tongue *= 1 - on;
+    } else if (trick.name === 'paw') {
+      const on = trickShare(0.12, 0.3) * (1 - trickShare(0.8, 0.95));
+      const side = Math.sin(yaw.value) < 0 ? 'fl' : 'fr'; // the paw nearest to the viewer
+      p[side + 'X'] += (side === 'fl' ? 7 : -7) * on;
+      p[side + 'Y'] += (25 + 4 * Math.sin(time * 13)) * on;
+      p[side + 'Z'] += 15 * on;
+      p.headRoll -= 0.12 * on;
+    } else if (trick.name === 'roll') {
+      p.eye = 1;
+      p.zzz = 0;
+      p.roll = Math.PI * 2 * trickShare(0.28, 0.82);
+    } else if (trick.name === 'dead') {
+      const on = trickShare(0.18, 0.34) * (1 - trickShare(0.8, 0.93));
+      p.zzz = 0;
+      p.eye = 1 - on;
+      p.roll = 1.5 * on;
+      p.mouth = 0.6 * on;
+      p.tongue = on;
+    } else if (trick.name === 'up') {
+      const on = trickShare(0.08, 0.28) * (1 - trickShare(0.82, 0.96));
+      const sway = Math.sin(time * 6) * on;
+      p.chestY += 18 * on;
+      p.chestZ += (-15 + sway) * on;
+      p.headY += 16 * on;
+      p.headZ += (-13 + 1.5 * sway) * on;
+      p.pelvisZ += 5 * on;
+      for (const leg of ['fl', 'fr']) {
+        p[leg + 'Y'] += (34 + 3 * Math.sin(time * 9 + (leg === 'fl' ? 0 : 2))) * on;
+        p[leg + 'Z'] += -2 * on;
+      }
+      p.blZ += 8 * on;
+      p.brZ += 8 * on;
+    } else if (trick.name === 'hoop') {
+      p.lift = 24 * Math.sin(Math.PI * trickShare(0.22, 0.78));
+    }
+  }
+
+  // Half of the hoop: the far side behind the dog, the near side in front of it
+  function drawHoop(front) {
+    if (!doing('hoop')) return;
+    const size = trickShare(0, 0.12) * (1 - trickShare(0.9, 1));
+    ctx.save();
+    ctx.translate(trick.x + trick.side * trick.span / 2, y.value - 60 * big());
+    ctx.scale(big() * size, big() * size);
+    for (const [wide, colour] of [[8, DOG_COLORS.sticker], [4.5, '#F2743B']]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = wide;
+      ctx.beginPath();
+      // The dog jumps sideways, so the near half is the one towards the viewer (left)
+      ctx.ellipse(0, 0, 17, 50, 0, front ? Math.PI / 2 : -Math.PI / 2, front ? Math.PI * 1.5 : Math.PI / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- Growing up ----------
+
+  let ageShown = Care.age().index;
+  let agePart = '';
+  function growUp(dt) {
+    pull(grown, ageShown / (CARE.ages.length - 1) - grown.value, 2.5, 1, dt);
+    const { index, share } = Care.age();
+    const part = `${Pet.noun} ${index} ${Math.round(share * 100)}`;
+    if (part !== agePart) {
+      agePart = part;
+      ageLabel.style.setProperty('--done', `${Math.round(share * 100)}%`);
+      ageLabel.textContent = `${Pet.noun} ${CARE.ages[index].label}`;
+    }
+    if (index > ageShown && (!play || (play === 'train' && !trick))) {
+      ageShown = index;
+      tell(`{dog} đã lớn thêm, giờ là ${Pet.kind.noun} ${CARE.ages[index].label}.`);
+      Sound.play('ding');
+      for (let i = 0; i < 6; i++) addHeart();
+      Care.save();
+    }
+  }
+
+  function circle(cx, cy, r, fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  function oval(cy, rx, ry, fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.ellipse(0, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBowl() {
+    const bowlShape = grow => {
+      ctx.beginPath();
+      ctx.moveTo(-14 - grow, -9 - grow * 0.6);
+      ctx.lineTo(14 + grow, -9 - grow * 0.6);
+      ctx.lineTo(17 + grow, 2 + grow * 0.6);
+      ctx.quadraticCurveTo(0, 8 + grow, -17 - grow, 2 + grow * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    };
+    ctx.save();
+    ctx.translate(bowl.x, bowl.y);
+    ctx.scale(scale, scale);
+    oval(4, 22, 7, `rgba(${DOG_COLORS.shadow}, 0.2)`);
+    ctx.fillStyle = DOG_COLORS.sticker;
+    bowlShape(2.6);
+    oval(-9, 16.6, 7.4, DOG_COLORS.sticker);
+    ctx.fillStyle = '#D8483E';
+    bowlShape(0);
+    oval(-9, 14, 4.8, '#A8322A');
+    const left = 1 - eaten / CARE.mealTime;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -9, 13, 30, 0, Math.PI, 0);
+    ctx.ellipse(0, -9, 13, 4.2, 0, 0, Math.PI);
+    ctx.clip();
+    if (food === 'kibble') {
+      for (let i = 0; i < 15 * left; i++) {
+        circle(Math.sin(i * 2.4) * (11 - i * 0.55), -7.5 - i * 0.35 * left, 2.7, i % 2 ? '#8A5A33' : '#A06C40');
+      }
+    }
+    ctx.restore();
+    ctx.restore();
+    if (food !== 'kibble' && left > 0.05) emoji(FOODS[food].icon, bowl.x, bowl.y - 13 * scale, 19 * (0.35 + 0.65 * left));
+  }
+
+  function drawFoam() {
+    ctx.save();
+    ctx.translate(x.value, y.value);
+    ctx.scale(scale, scale);
+    for (const pass of [1, 0]) {
+      for (const b of foam) {
+        const r = b.r * Math.min(1, (time - b.born) * 6) * (1 + 0.06 * Math.sin(time * 4 + b.x));
+        circle(b.x, b.y, r + pass * 0.9, pass ? '#A9D6EA' : '#FFFFFF');
+      }
+    }
+    ctx.restore();
+    drops = drops.filter(d => time - d.born < 0.8);
+    for (const d of drops) {
+      const t = time - d.born;
+      const dy = d.y + d.vy * t + 260 * scale * t * t;
+      if (dy > d.floor) { d.born = -10; continue; }
+      ctx.globalAlpha = 1 - t / 0.9;
+      circle(d.x + d.vx * t, dy, d.r * scale, '#6DBBE0');
+    }
+    ctx.globalAlpha = 1;
+    drawTool();
+  }
+
+  function emoji(text, cx, cy, size) {
+    ctx.font = `${size * scale}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#000';
+    ctx.fillText(text, cx, cy);
+  }
+
+  // Thought bubble with what the dog misses most, or a question mark in training
+  function drawWish() {
+    if (calm) return;
+    const puzzled = trick && !trick.good;
+    const name = Care.wants();
+    if (!puzzled && (!name || sad.value < 0.5 || time - barkAt < DOG_CLIPS.bark.duration || idle > B.sleepAfter)) return;
+    const side = Math.sin(yaw.value) < 0 ? 1 : -1; // behind the head
+    const bx = x.value + side * 34 * big(), by = y.value - (88 + 6 * grown.value) * big() + Math.sin(time * 2) * 2 * scale;
+    circle(bx - side * 13 * scale, by + 21 * scale, 3 * scale, '#FFFFFF');
+    circle(bx, by, 17 * scale, '#FFFFFF');
+    emoji(puzzled ? '❓' : CARE.needs[name].icon, bx, by + 1 * scale, 18);
+  }
+
+  function currentPose() {
+    const pairs = [];
+    for (const name in weight) {
+      const w = Math.max(0, weight[name].value);
+      if (w < 0.001) continue;
+      const clock = name === 'walk' || name === 'run' ? cycle : name === 'bark' ? time - barkAt : time;
+      pairs.push([Dog.poseAt(name, clock), w]);
+    }
+    const p = Dog.mixPoses(pairs);
+    const blink = clamp(Math.abs((time % 3.7) - 0.1) / 0.09, 0.05, 1);
+    p.eye *= blink;
+    p.headYaw += look.value;
+    p.pelvisX += bend.value;
+    p.tailSide += tail.value;
+    p.ear = Math.max(-0.05, p.ear + ear.value);
+
+    // Head down to pick up the ball
+    p.headY -= 24 * reach.value;
+    p.headZ += 8 * reach.value;
+    p.headPitch -= 0.35 * reach.value;
+    p.chestY -= 6 * reach.value;
+    // Eyes closed, leaning into the hand, tail going
+    const joy = clamp(happy.value, 0, 1);
+    p.eye *= 1 - joy;
+    p.headRoll += 0.16 * joy * Math.sin(time * 2.6);
+    p.headPitch += 0.12 * joy;
+    p.tailSide += 0.5 * joy * Math.sin(time * 15);
+    // Hungry, dirty or bored: head and tail hang
+    p.headY -= 6 * sad.value;
+    p.headPitch -= 0.22 * sad.value;
+    p.tailLift -= 1.1 * sad.value * weight.stand.value;
+    p.dirt = 0.6 * clamp((55 - Care.level.clean) / 55, 0, 1);
+    if (food && eaten) p.headY += 2.5 * Math.sin(time * 16);
+    p.wet = wet;
+    p.bare = play === 'bath'; // collar and hat come off for the bath
+    if (play === 'bath' && tool === 'dry' && progress > 0) { // fur in the wind
+      p.ear += 0.12 + 0.1 * Math.sin(time * 26);
+      p.tailSide += 0.25 * Math.sin(time * 13);
+      p.eye *= 0.05;
+    }
+    if (shaking()) {
+      const t = (time - shakeAt) / CARE.shakeTime;
+      const swing = Math.sin(time * 42) * Math.sin(Math.PI * clamp(t, 0, 1));
+      p.headRoll += 0.4 * swing;
+      p.pelvisX -= 3.5 * swing;
+      p.tailSide += 0.8 * swing;
+      p.eye = 0;
+    }
+    if (tugging) {
+      p.headY -= 9;
+      p.headPitch += 0.12;
+      p.headYaw += 0.2 * Math.sin(time * 17);
+      p.chestY -= 6;
+      p.chestZ -= 3;
+      p.pelvisZ -= 4;
+      p.mouth = 0.35;
+      p.tongue = 0;
+      p.tailSide += 0.4 * Math.sin(time * 14);
+    }
+    if (play === 'dizzy') {
+      const on = dizzyShare(0, 0.08) * (1 - dizzyShare(0.85, 1));
+      const down = dizzyShare(0.3, 0.42) * (1 - dizzyShare(0.7, 0.82));
+      p.headRoll += 0.35 * Math.sin(time * 7) * on;
+      p.headYaw += 0.3 * Math.cos(time * 7) * on;
+      p.pelvisX += 5 * Math.sin(time * 5) * on * (1 - down);
+      p.roll = 1.35 * down;
+      p.zzz = 0;
+      p.eye = 1 - 0.55 * on;
+      p.mouth = 0.6 * on;
+      p.tongue = on;
+    }
+    if (play === 'vet' && tool === 'pill') {
+      p.mouth = 0.9;
+      p.tongue = 0.3;
+      p.headPitch += 0.15;
+    }
+    if (play === 'game') {
+      p.headPitch += 0.25;
+      p.mouth = time - caughtAt < 0.15 ? 0 : 0.8;
+    }
+    if (play === 'watch') p.tailSide += 0.45 * Math.sin(time * 14);
+    p.grown = grown.value;
+    poseTrick(p);
+    p.ball = null;
+    if (carried) {
+      p.mouth = 0.8;
+      p.tongue = 0;
+      p.ball = { ...carried, toy: Care.facts.toy };
+    }
+    return p;
+  }
+
+  function render() {
+    const view = { width, height, scale, horizon: Yard.horizon(), top: Yard.top(), bottom: lowest() };
+    if (play === 'walk') {
+      Walk.draw(ctx, view);
+      Walk.drawItems(ctx, view, { x: x.value, y: y.value }, false, time, emoji);
+    } else Yard.draw(ctx, night.value, time);
+    document.body.classList.toggle('night', night.value > 0.5);
+    const behind = ball.y < y.value, away = play === 'walk' || play === 'game';
+    if (!carried && !away && behind) drawBall();
+    const bowlBehind = bowl.y < y.value;
+    if (food && bowlBehind) drawBowl();
+    drawHoop(false);
+    const spin = doing('spin') ? Math.PI * 2 * trickShare(0.1, 0.9) : 0;
+    Dog.draw(ctx, x.value, y.value, scale, yaw.value + spin, currentPose(), time);
+    drawHoop(true);
+    if (food && !bowlBehind) drawBowl();
+    if (tugging) drawRope();
+    drawBrushing();
+    drawDizzy();
+    drawFoam();
+    if (!carried && !away && !behind) drawBall();
+    if (play === 'walk') Walk.drawItems(ctx, view, { x: x.value, y: y.value }, true, time, emoji);
+    if (play === 'game') Catch.draw(ctx, scale, time, emoji);
+    drawHearts();
+    drawWish();
+    if (night.value > 0.01) {
+      ctx.fillStyle = `rgba(30, 35, 90, ${0.22 * night.value})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+    if (veil > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${veil})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+  }
+
+  function frame(now) {
+    // Split the whole frame evenly: leftover time would show up as jitter.
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const steps = Math.ceil(dt / STEP);
+    for (let i = 0; i < steps; i++) step(dt / steps);
+    Care.pass();
+    Care.show();
+    if (time > saveAt) {
+      saveAt = time + 5;
+      Care.save();
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  function bark() {
+    if (carried || caring()) return; // mouth full or busy
+    if (time - barkAt <= DOG_CLIPS.bark.duration) return;
+    barkAt = time;
+    if (Pet.kind.voice === 'bark') Sound.bark();
+    else Sound.play(Pet.kind.voice);
+  }
+
+  function pick(name) {
+    if (name && carried) dropBall();
+    if (name) setPlay(null);
+    picked = name;
+    idle = 0;
+    if (name === 'bark') bark();
+    for (const b of menu.children) b.setAttribute('aria-pressed', String(b.dataset.clip === (name || '')));
+  }
+
+  function addButton(clip, label) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.clip = clip;
+    b.textContent = label;
+    b.addEventListener('click', () => pick(clip || null));
+    menu.append(b);
+  }
+
+  function point(e) {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+  }
+  const onDog = e =>
+    Math.abs(e.clientX - x.value) < 38 * big() &&
+    e.clientY > y.value - (78 + 6 * grown.value) * big() && e.clientY < y.value + 10 * scale;
+
+  const onBall = e => !carried && !caring() &&
+    Math.hypot(e.clientX - ball.x, e.clientY - (ball.y - ball.h - BALL.radius * scale)) < Math.max(26, BALL.radius * 1.6 * scale);
+
+  let press = null; // a press on the dog: a bark if it stays put, a stroke if it moves
+  let trail = [];   // recent pointer positions while the ball is held
+
+  canvas.addEventListener('pointermove', e => {
+    const dx = e.clientX - pointer.x;
+    const moved = Math.hypot(dx, e.clientY - pointer.y);
+    point(e);
+    if (play === 'tug') {
+      holdBall();
+      if (tugging) pulled += Math.min(moved, 60) / scale / BALL.tug;
+    }
+    if (play === 'watch' || play === 'tug') {
+      holdBall();
+      trail.push({ x: e.clientX, y: e.clientY, at: e.timeStamp });
+      trail = trail.filter(t => e.timeStamp - t.at < 90);
+      return;
+    }
+    if (caring()) {
+      if (STEPS[play]) {
+        aimed = true;
+        scrub(e, moved);
+      }
+      if (play === 'brush') {
+        aimed = true;
+        brush(e, moved);
+      }
+      canvas.style.cursor = onDog(e) && (STEPS[play] || play === 'bed') ? 'pointer' : 'default';
+      return;
+    }
+    if (!picked && !play) feelShaking(e, dx, moved);
+    if (press) press.moved += moved;
+    if (onDog(e) && !picked && !play) strokes = Math.min(B.petFrom * 2, strokes + Math.min(moved, 40) / scale);
+    canvas.style.cursor = onBall(e) ? 'grab' : onDog(e) ? 'pointer' : 'default';
+  });
+  canvas.addEventListener('pointerdown', e => {
+    press = null;
+    if (caring()) {
+      if (play === 'bed' && onDog(e)) setPlay(null);
+      aimed = true;
+      point(e);
+    } else if (onBall(e)) {
+      if (picked) pick(null);
+      point(e);
+      play = Care.facts.toy === 'rope' ? 'tug' : 'watch';
+      tugging = false;
+      near = Infinity;
+      trail = [{ x: e.clientX, y: e.clientY, at: e.timeStamp }];
+      holdBall();
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+    } else if (onDog(e)) {
+      press = { moved: 0 };
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+    } else point(e);
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (tugging) winRope(); // letting go = the dog wins
+    else if (play === 'watch' || play === 'tug') {
+      const first = trail.find(t => e.timeStamp - t.at < 90);
+      const span = first ? Math.max(16, e.timeStamp - first.at) / 1000 : 1;
+      throwBall(first ? (e.clientX - first.x) / span : 0, first ? (e.clientY - first.y) / span : 0);
+      canvas.style.cursor = 'default';
+    } else if (press && press.moved < 10 && !picked) bark();
+    press = null;
+  });
+  canvas.addEventListener('pointercancel', () => {
+    if (play === 'watch' || play === 'tug') throwBall(0, 0);
+    press = null;
+  });
+  window.addEventListener('resize', resize);
+
+  addButton('', 'Tự do');
+  for (const name in DOG_CLIPS) if (DOG_CLIPS[name].label) addButton(name, DOG_CLIPS[name].label);
+  for (const name in CARE_ACTIONS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.action = name;
+    b.append(...faceOf(CARE_ACTIONS[name]));
+    b.addEventListener('click', () => startCare(name));
+    careMenu.append(b);
+  }
+  // One button per item of a list in data.js
+  function fillMenu(parent, key, items, act) {
+    for (const [name, { icon, label }] of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset[key] = name;
+      b.textContent = `${icon} ${label}`;
+      b.addEventListener('click', () => act(name));
+      parent.append(b);
+    }
+  }
+  fillMenu(trickMenu, 'trick', Object.entries(TRICKS), tryTrick);
+  fillMenu(foodMenu, 'food', Object.entries(FOODS), serve);
+  fillMenu(toyMenu, 'toy', Object.entries(TOYS), chooseToy);
+  const mute = document.getElementById('mute');
+  function showMute() {
+    mute.textContent = Sound.muted ? '🔇' : '🔊';
+    mute.setAttribute('aria-label', Sound.muted ? 'Bật tiếng' : 'Tắt tiếng');
+    mute.title = Sound.muted ? 'Bật tiếng' : 'Tắt tiếng';
+  }
+  mute.addEventListener('click', () => {
+    Sound.muted = !Sound.muted;
+    showMute();
+  });
+  showMute();
+  Care.build(document.getElementById('needs'));
+  window.addEventListener('pagehide', Care.save);
+  pick(null);
+  const wasAsleep = Care.asleep;
+  setPlay(wasAsleep ? 'bed' : null);
+  Pet.start(() => {
+    tell(told);
+    const cry = menu.querySelector('[data-clip=bark]');
+    if (cry) cry.textContent = Pet.kind.cry[0].toUpperCase() + Pet.kind.cry.slice(1);
+  });
+  if (!Dog.supported) {
+    tell('Trình duyệt này chưa hỗ trợ WebGL 2 nên không hiện được con vật.');
+  }
+  ball.x = canvas.clientWidth * 0.5 + 130;
+  ball.y = canvas.clientHeight * 0.68;
+  showPlace();
+  resize();
+  pointer.x = width / 2;
+  pointer.y = height / 2;
+  x.value = goal().x;
+  y.value = goal().y;
+  if (wasAsleep) { // still where it fell asleep
+    inBed = true;
+    night.value = weight.sleep.value = 1;
+    weight.stand.value = 0;
+    resize();
+  }
+  requestAnimationFrame(now => { last = now; frame(now); });
+})();

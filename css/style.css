@@ -1,0 +1,269 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+  background: #8ac866;
+  color: #5c3d2e;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  padding: 16px 20px;
+  pointer-events: none;
+}
+
+h1 { margin: 0; font-size: 1.4rem; }
+.title { display: flex; align-items: center; gap: 8px; margin-right: 56px; }
+
+#edit {
+  width: 40px;
+  height: 40px;
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 1.1rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
+header { transition: color 0.8s; }
+.night header { color: #fff; }
+header p { margin: 4px 56px 0 0; } /* room for the sound button */
+
+/* How old the dog is; the green part grows towards the next age. */
+#age {
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #cdeaa9 var(--done, 0%), #fff var(--done, 0%));
+  color: #5c3d2e;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#needs { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+.need { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.bar { width: 72px; height: 12px; border-radius: 6px; background: #fff; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 6px; transition: width 0.3s; }
+
+#mute, #open-book, #calm {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+#open-book { top: 70px; }
+#calm { top: 126px; transition: opacity 0.4s; }
+#open-book[hidden], #calm[hidden] { display: none; }
+.calm header, .calm #bar, .calm #mute, .calm #open-book { display: none; }
+.calm #calm { opacity: 0.35; }
+.calm #calm:focus-visible { opacity: 1; }
+@media (hover: hover) { .calm #calm:hover { opacity: 1; } } /* a tap would leave it hovered */
+
+#bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+
+nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+nav[hidden] { display: none; }
+.tools, #clips { margin-bottom: 10px; }
+
+nav button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#care { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); width: min(960px, calc(100vw - 24px)); }
+#care button { min-width: 0; padding: 8px 2px; border-radius: 18px; font-size: 0.86rem; white-space: nowrap; }
+#care [aria-pressed="true"] span { filter: drop-shadow(0 0 4px #fff); }
+#care span { display: block; font-size: 1.7rem; line-height: 1.2; }
+
+nav button[aria-pressed="true"] { background: linear-gradient(90deg, #c07a35 var(--done, 0%), #5c3d2e var(--done, 0%)); color: #fff; }
+#bar .loved::after { content: " ❤️"; }
+/* The blue part grows as the step gets done. */
+#bar .tools button {
+  background: linear-gradient(90deg, #a9dcf2 var(--done, 0%), #fff var(--done, 0%));
+  color: inherit;
+}
+#bar .tools button[aria-pressed="true"] { box-shadow: 0 0 0 3px #4aa8d8; }
+#bar .tools button:disabled { opacity: 0.55; cursor: default; }
+#bar .tools .next { animation: nudge 0.8s ease-in-out infinite alternate; box-shadow: 0 0 0 3px #e88b3a; }
+@keyframes nudge { to { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { #bar .tools .next { animation: none; } }
+
+button:focus-visible, #pet-name:focus-visible, .choices input:focus-visible + span { outline: 3px solid #d8483e; outline-offset: 2px; }
+
+/* Sits at the bottom so the dog stays in view while its colour changes. */
+#pet {
+  width: min(400px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  margin: auto auto 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  color: inherit;
+  box-shadow: 0 6px 30px rgba(70, 50, 40, 0.25);
+}
+#pet::backdrop { background: transparent; }
+#pet form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 18px; font-weight: 600; }
+#pet [data-page] { height: 84px; align-items: start; }
+#pet [hidden] { display: none; }
+.tabs { display: grid; grid-template-columns: 1fr 1.25fr 1.7fr 1.55fr 1fr; gap: 5px; }
+#pet .tabs button { font-size: 0.86rem; padding: 0 2px; white-space: nowrap; }
+#pet button { min-height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: #f3efec; color: inherit; font: inherit; cursor: pointer; }
+#pet button[aria-pressed="true"], #pet .done { background: #5c3d2e; color: #fff; }
+#pet-name {
+  width: 100%;
+  height: 52px;
+  margin-top: 14px;
+  padding: 0 14px;
+  border: 2px solid #ddd3cc;
+  border-radius: 14px;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+}
+.choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; text-align: center; font-size: 0.8rem; }
+.choices label { position: relative; cursor: pointer; }
+.choices input { position: absolute; opacity: 0; }
+.choices span { display: grid; place-items: center; width: 46px; height: 46px; margin: 4px auto 6px; border: 2px solid #ddd3cc; border-radius: 50%; font-size: 1.5rem; }
+.choices svg { width: 32px; }
+.choices input:checked + span { border-color: #fff; box-shadow: 0 0 0 3px #5c3d2e; }
+
+#book {
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: #fffaf2;
+  color: inherit;
+  box-shadow: 0 6px 30px rgba(70, 50, 40, 0.25);
+}
+#book::backdrop { background: rgba(70, 50, 40, 0.3); }
+#book h2 { display: flex; justify-content: space-between; margin: 0 0 12px; font-size: 1.2rem; }
+/* The title and the button stay put, only the pictures scroll. */
+#book form { display: flex; flex-direction: column; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 18px; }
+#book ul { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+#book li { padding: 8px 2px; border-radius: 14px; background: #fff; text-align: center; font-size: 0.78rem; line-height: 1.2; }
+#book li span { display: block; margin-bottom: 4px; font-size: 1.9rem; line-height: 1.2; }
+#book .missing { background: #f3ebdf; }
+#book .missing span { filter: brightness(0); opacity: 0.16; }
+#book p { margin: 12px 0; text-align: center; }
+#book .done { flex: none; width: 100%; min-height: 44px; border: 0; border-radius: 22px; background: #5c3d2e; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Ten buttons no longer fit in one row: two even rows */
+@media (max-width: 915px) {
+  #care { grid-template-columns: repeat(5, 1fr); width: min(560px, calc(100vw - 24px)); }
+}
+
+/* Phones: a soft plate keeps the text readable over the room and the houses, beside the round buttons */
+@media (max-width: 480px), (max-height: 480px) {
+  header {
+    margin: 8px;
+    padding: 8px 12px;
+    max-width: calc(100% - 80px);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.6);
+    transition: color 0.8s, background 0.8s;
+  }
+  .night header { background: rgba(40, 48, 94, 0.6); }
+  header p, .title { margin-right: 0; }
+  h1 { font-size: 1.05rem; white-space: nowrap; }
+  .title { flex-wrap: wrap; gap: 4px 6px; }
+  #edit { margin: 0; }
+  #age { padding: 4px 9px; font-size: 0.8rem; }
+  #needs { gap: 6px 10px; }
+  .need { gap: 4px; font-size: 0.9rem; }
+  .bar { width: 30px; }
+}
+
+@media (max-width: 480px) {
+  #book form { padding: 14px; }
+  #book ul { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #book li { padding: 5px 2px; }
+  #book li span { font-size: 1.6rem; }
+  nav { gap: 6px; }
+  #clips button, #bar .tools button { padding: 0 10px; font-size: 0.9rem; }
+  #tools:not([hidden]), #toys:not([hidden]), #tricks:not([hidden]) { display: grid; grid-template-columns: repeat(3, 1fr); }
+  #toys:not([hidden]) { grid-template-columns: repeat(4, 1fr); }
+  #bar #tools button, #bar #toys button, #bar #tricks button { padding: 0 2px; font-size: 0.8rem; white-space: nowrap; }
+  #care { gap: 5px; }
+  #care button { padding: 6px 0; font-size: 0.65rem; border-radius: 16px; }
+  #care span { font-size: 1.5rem; }
+}
+
+@media (max-width: 360px) {
+  #needs { gap: 6px; }
+  .need { gap: 3px; font-size: 0.8rem; }
+  .bar { width: 20px; }
+  nav { gap: 4px; }
+  #clips button { min-width: 40px; padding: 0 6px; font-size: 0.82rem; }
+  #bar #tools button, #bar #toys button, #bar #tricks button { font-size: 0.7rem; }
+  #bar #tricks button { font-size: 0.66rem; }
+  #care button { line-height: 1.15; white-space: normal; }
+  #pet form { padding: 12px; }
+  #pet .tabs { display: flex; gap: 4px; }
+  #pet .tabs button { flex: 1 1 auto; min-width: 40px; font-size: 0.78rem; }
+  .choices { gap: 2px; font-size: 0.74rem; }
+  .choices span { width: 40px; height: 40px; }
+}
+
+/* A phone on its side: everything lower, so the pet keeps some room in between */
+@media (max-height: 480px) and (min-width: 481px) {
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 6px 12px; }
+  header p { order: 1; width: 100%; margin: 0; font-size: 0.9rem; }
+  #needs { margin-top: 0; }
+  #mute, #open-book, #calm { width: 44px; height: 44px; }
+  #mute { top: 8px; }
+  #open-book { top: 58px; }
+  #calm { top: 108px; }
+  #bar { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .tools, #clips { margin-bottom: 6px; }
+  #bar:has(.tools:not([hidden])) #clips { display: none; } /* back once the choice is made */
+  #bar .tools button { padding: 0 10px; font-size: 0.86rem; }
+  #care { grid-template-columns: repeat(10, 1fr); gap: 5px; width: min(960px, calc(100vw - 24px)); }
+  #care button { min-height: 48px; padding: 4px 0; border-radius: 14px; font-size: 0.65rem; line-height: 1.1; white-space: normal; }
+  #care span { font-size: 1.3rem; line-height: 1.15; }
+}
+
+@media (max-height: 480px) and (min-width: 481px) and (max-width: 640px) {
+  .tools { gap: 4px; }
+  #bar .tools button { padding: 0 5px; font-size: 0.74rem; }
+}
