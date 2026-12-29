@@ -4,6 +4,7 @@
 const DOG_COLORS = {
   dark: '#301F1A',     // eyes, nose, mouth
   tongue: '#F2808C',   // also the hearts
+  throat: '#6E2B30',   // inside of the open mouth
   sticker: '#FFFFFF',
   zzz: '#FFFFFF',
   shadow: '70, 50, 40'

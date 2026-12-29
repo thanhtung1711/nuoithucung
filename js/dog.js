@@ -157,8 +157,10 @@ uniform vec3 back, front, flank;     // which way the back, the chest and the le
 uniform vec2 pupil;                  // half width and height
 uniform int face;                    // 0 plain, 1 patch, 2 blaze, 3 mask
 uniform float bib, socks, earTop, curly;
+uniform vec4 gape;                   // open mouth, seen from the head: half width, top, depth, how far forward it starts
 uniform float headReach;             // how far ears and hat may stick out
 const float STICKER = 3.6;
+const float SNOUT = 5.; // how softly the muzzle runs into the cheeks
 
 float part(int i, vec3 p) {
   vec3 ab = B[i].xyz - A[i].xyz, ap = p - A[i].xyz;
@@ -184,7 +186,7 @@ float coat(vec3 p) {
 float ears(vec3 p) {
   return min(melt(part(20, p), part(21, p), 5.), melt(part(22, p), part(23, p), 5.));
 }
-float muzzle(vec3 p) { return min(part(24, p), part(25, p)); }
+float muzzle(vec3 p) { return melt(part(24, p), part(25, p), 2.5); }
 float ink(vec3 p) {
   float d = min(part(27, p), min(part(28, p), part(29, p)));
   return min(d, min(part(30, p), min(part(31, p), part(32, p))));
@@ -250,11 +252,11 @@ float scene(vec3 p) {
   float d = min(coat(p), min(toy(p), collar(p)));
   float far = length(p - head) - headReach;   // skip the face when it is nowhere near
   if (far > 6.) return min(d, far);
-  d = melt(d, muzzle(p), 1.6);
+  d = melt(d, muzzle(p), SNOUT);
   d = min(melt(d, ears(p), 1.2), hatOn(p));
   return min(d, min(part(26, p), ink(p)));
 }
-float skin(vec3 p) { return melt(melt(coat(p), muzzle(p), 1.6), ears(p), 1.2); }
+float skin(vec3 p) { return melt(melt(coat(p), muzzle(p), SNOUT), ears(p), 1.2); }
 `;
   const PLACE = `vec4(p.x / ${HALF}., (p.y - ${UP}.) / ${HALF}., -p.z / 100., 1.)`;
 
@@ -279,11 +281,11 @@ void main() {
     return;
   }
   if (i < 26) {
-    for (int k = 0; k < 4; k++) {
-      float d = skin(p);
-      if (d < -5.) break; // deep inside another part: never seen
-      p -= way * d * .9;
-    }
+    // Joints only swell a little. A corner further inside another part stays hidden there:
+    // pushed all the way out it would leave a dent.
+    float out_ = 0.;
+    for (int k = 0; k < 4; k++) out_ = min(out_ - skin(p + way * out_) * .9, 2.4);
+    p += way * out_;
     vec2 e = vec2(.35, -.35);
     normal = normalize(e.xyy * skin(p + e.xyy) + e.yyx * skin(p + e.yyx) + e.yxy * skin(p + e.yxy) + e.xxx * skin(p + e.xxx));
     open = clamp(scene(p + normal * 5.) / 5., 0., 1.);
@@ -372,6 +374,13 @@ vec3 paint(vec3 p, vec3 n) {
   }
   c = mix(lobe, c, smoothstep(-.25, .25, ear - min(body, snout)));
   float rest = min(body, min(ear, snout));
+  if (gape.z > .1) {
+    vec3 q = onHead(p);
+    vec2 v = vec2(q.x / gape.x, (gape.y - q.y) / gape.z);   // 0 to 1 downwards
+    float soft = pixel / gape.x + .04, lip = v.y - .37 * abs(q.x) / gape.z;
+    float hole = smoothstep(1. + soft, 1. - soft, length(vec2(v.x, max(v.y, 0.)))) * smoothstep(-soft, soft, lip);
+    c = mix(c, ${rgb(C.throat)}, hole * step(gape.w, q.z));
+  }
   if (part(26, p) < rest) c = ${rgb(C.tongue)};
   return c;
 }
@@ -453,10 +462,11 @@ void main() {
 
   // One capsule per part: rings of corners from end to end
   const DETAIL = [18, 5, 3]; // corners around, rings per round end, steps along
+  const FINE = [32, 9, 4], FACE = [3, 24, 25]; // skull, muzzle and jaw are seen up close
   function makeMesh() {
     const spots = [], corners = [];
     for (let part = 0; part < PARTS; part++) {
-      const around = part < 26 ? DETAIL[0] : 12, caps = part < 26 ? DETAIL[1] : 5, middle = part < 26 ? DETAIL[2] : 1;
+      const [around, caps, middle] = FACE.includes(part) ? FINE : part < 26 ? DETAIL : [12, 5, 1];
       const rings = [];
       for (let i = 0; i <= caps; i++) rings.push([-Math.cos(i / caps * Math.PI / 2), 0]);
       for (let i = 1; i < middle; i++) rings.push([0, i / middle]);
@@ -498,7 +508,7 @@ void main() {
   }
   wear(Object.values(DOG_COATS)[0]);
 
-  const NAMES = ['curly', 'halo', 'bounds', 'gear', 'A', 'B', 'head', 'ball', 'toyShape', 'toyColor', 'pixel', 'dirt', 'wet', 'fur', 'earFur', 'cream', 'ring', 'ringAxis', 'bell', 'ringColor',
+  const NAMES = ['gape', 'curly', 'halo', 'bounds', 'gear', 'A', 'B', 'head', 'ball', 'toyShape', 'toyColor', 'pixel', 'dirt', 'wet', 'fur', 'earFur', 'cream', 'ring', 'ringAxis', 'bell', 'ringColor',
       'girth', 'iris', 'irisOn', 'noseInk', 'lineInk', 'stripe', 'inner', 'back', 'front', 'flank', 'pupil', 'face', 'bib', 'socks', 'earTop', 'headReach', 'hat', 'hatLift', 'headX', 'headY', 'headZ', 'hatMain', 'hatTrim'];
 
   let bodyShape = null, square = null, corners = 0; // the capsules, one square, how many corners to draw
@@ -677,13 +687,14 @@ void main() {
         put(mid, 5.4 + puff, onHead(side * (19 + 11 * f), -9 + 19 * f, 1 - 9 * f), 5 + puff);
       }
     }
-    const drop = p.mouth * 7;
+    const drop = 8 * p.mouth * (2 - p.mouth); // opens fast at first, so that panting shows
     const m = (shape.quiet ? 0.6 : 3.2) * g + shape.snout, wide = shape.snoutWide; // longer muzzle
     put(onHead(0, -7, 12), 9.2 * wide, onHead(0, -6.5, 18.5 + m), 7.6 * wide);
-    put(onHead(0, -9.5, 11), 7 * wide, onHead(0, -9.5 - drop, 16 + m), 5.8 * wide);
-    const t = p.tongue;
+    put(onHead(0, -9.5, 11), 7 * wide, onHead(0, -9.5 - drop, 16 + m + Math.min(drop, 4)), (5.8 - 0.12 * drop) * wide);
+    const t = p.tongue, lick = mix(1, wide, 0.6);
     if (t > 0.05 && p.mouth > 0.08) {
-      put(onHead(0, -11 - drop * 0.5, 17 + m), 3, onHead(0, -13 - drop * 0.6 - 4 * t, 21 + m + 3 * t), 2.6);
+      // lies on the lower jaw and hangs over its lip
+      put(onHead(0, -9.5 - drop * 0.7, 20 + m), 3 * lick, onHead(0, -10.5 - drop * 0.8 - 4 * t, 23.5 + m + 2.5 * t), 2.7 * lick);
     } else put(onHead(0, -8, 12), 1, onHead(0, -8, 12), 1);
     // Thinner muzzle = nose and smile sit further back on it
     const noseZ = 25 + m - 7.6 * (1 - wide), nose = shape.whiskers ? 1.9 : 2.7;
@@ -709,6 +720,7 @@ void main() {
     const ring = add(chest, axis.map(v => v * 5.5));
     const forward = [0, -axis[2], axis[1]]; // down the chest, at right angles to the collar
     return {
+      gape: [4.4 * wide, -9.6, drop * 1.05, 15 + m],
       whiskers, head: view(head), mouth: view(onHead(0, -11.5, 22 + m)),
       headAxes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(a => toView(head, onHead(...a))),
       back: toView([0, 0, 0], [0, 1, 0]), front: toView([0, 0, 0], [0, 0, 1]), flank: toView([0, 0, 0], [1, 0, 0]), ring: view(ring), ringAxis: toView([0, 0, 0], axis),
@@ -769,7 +781,7 @@ void main() {
   }
 
   // Everything the shaders need to know about this pet in this pose
-  function send(size, { head, headAxes, back, front, flank, ring, ringAxis, bell }, p, mouth) {
+  function send(size, { gape, head, headAxes, back, front, flank, ring, ringAxis, bell }, p, mouth) {
     gl.uniform4fv(slots.A, from);
     gl.uniform4fv(slots.B, to);
     gl.uniform3fv(slots.head, head);
@@ -778,6 +790,7 @@ void main() {
       gl.uniform1i(slots.toyShape, TOYS[p.ball.toy].shape);
       gl.uniform3fv(slots.toyColor, channels(TOYS[p.ball.toy].color));
     } else gl.uniform4f(slots.ball, 0, 0, 0, 0);
+    gl.uniform4fv(slots.gape, gape);
     gl.uniform1f(slots.curly, coat.curly);
     gl.uniform1f(slots.pixel, HALF * 2 / size);
     gl.uniform3fv(slots.fur, coat.fur);
