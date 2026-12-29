@@ -42,12 +42,25 @@
         <button type="button" data-tab="coat">Màu lông</button>
         <button type="button" data-tab="collar">Vòng cổ</button>
         <button type="button" data-tab="hat">Mũ</button>
+        <button type="button" data-tab="sync">Đồng bộ</button>
       </div>
       <div data-page="name"><input id="pet-name" type="text" autocomplete="off" aria-label="Tên thú cưng" placeholder="Tên thú cưng, ví dụ: Mực"></div>
       <div data-page="kind" id="kind-choices" class="choices" role="radiogroup" aria-label="Giống"></div>
       <div data-page="coat" id="coat-choices" class="choices" role="radiogroup" aria-label="Màu lông"></div>
       <div data-page="collar" id="collar-choices" class="choices" role="radiogroup" aria-label="Vòng cổ"></div>
       <div data-page="hat" id="hat-choices" class="choices" role="radiogroup" aria-label="Mũ"></div>
+      <div data-page="sync" id="sync">
+        <div class="row">
+          <button type="button" id="sync-create">Tạo mã</button>
+          <input id="sync-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã thú cưng" placeholder="hoặc nhập mã">
+          <button type="button" id="sync-join">Ghép</button>
+          <button type="button" id="sync-copy">Chép</button>
+          <button type="button" id="sync-leave">Ngừng</button>
+          <button type="button" id="sync-theirs"></button>
+          <button type="button" id="sync-mine"></button>
+        </div>
+        <p id="sync-note" role="status"></p>
+      </div>
       <button class="done" autofocus>Xong</button>
     </form>
   </dialog>
@@ -69,6 +82,7 @@
   <script src="js/walk.js"></script>
   <script src="js/catch.js"></script>
   <script src="js/whims.js"></script>
+  <script src="js/sync.js"></script>
   <script src="js/game.js"></script>
   <script src="js/fps.js"></script>
 </body>

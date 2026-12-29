@@ -14,12 +14,16 @@ const Pet = (() => {
   const tidy = text => String(text).replace(/\s+/g, ' ').trim().slice(0, MAX);
 
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
+    fill(JSON.parse(localStorage.getItem(KEY)));
+  } catch { /* storage blocked or damaged: use the defaults */ }
+
+  // Only takes what makes sense
+  function fill(saved) {
     if (saved && typeof saved.name === 'string') pet.name = tidy(saved.name);
     for (const kind in CHOICES) {
       if (saved && Object.hasOwn(CHOICES[kind], saved[kind])) pet[kind] = saved[kind];
     }
-  } catch { /* storage blocked or damaged: use the defaults */ }
+  }
 
   const kind = () => KINDS[pet.kind];
   // The chosen colour the way this kind wears it
@@ -49,11 +53,31 @@ const Pet = (() => {
       pet.coat = KINDS[value].coat || Object.keys(DOG_COATS)[0];
       panel.querySelector(`[name=coat][value=${pet.coat}]`).checked = true;
     }
+    save();
+    apply();
+  }
+
+  function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(pet));
     } catch { /* storage blocked: lasts until the page is closed */ }
+  }
+
+  // Becomes the pet of another device
+  function load(saved) {
+    fill(saved);
+    save();
+    showChosen();
     apply();
   }
+
+  function showChosen() {
+    document.getElementById('pet-name').value = pet.name;
+    for (const radio of panel.querySelectorAll('[type=radio]')) radio.checked = radio.value === pet[radio.name];
+  }
+
+  // What to call the pet of a save: its name, or its kind when it has none
+  const nameOf = saved => tidy(saved.name || '') || (KINDS[saved.kind] || kind()).label;
 
   function addChoice(kind, id) {
     const item = CHOICES[kind][id];
@@ -126,8 +150,7 @@ const Pet = (() => {
     for (const tab of panel.querySelectorAll('[data-tab]')) tab.addEventListener('click', () => showTab(tab.dataset.tab));
     showTab('name');
     document.getElementById('edit').addEventListener('click', () => {
-      input.value = pet.name;
-      for (const radio of panel.querySelectorAll('[type=radio]')) radio.checked = radio.value === pet[radio.name];
+      showChosen();
       yaw = FACING;
       panel.showModal();
     });
@@ -140,7 +163,8 @@ const Pet = (() => {
   }
 
   return {
-    say, start, preview,
+    say, start, preview, load, nameOf,
+    snapshot: () => ({ ...pet }),
     get kind() { return kind(); },
     get noun() { return capital(kind().noun); },
     get fur() { return look().fur; },

@@ -8,6 +8,7 @@ Mỗi lần đi dạo về có thêm một món trong sổ sưu tập 📖 (24 m
 Nút 🍃 ẩn hết chữ và nút, chỉ còn con vật và khung cảnh.
 Chăm đều thì con vật lớn dần. Có 6 giống: Cún, Corgi, Husky, Poodle, Mèo, Thỏ.
 Đặt tên, đổi màu lông, đeo vòng cổ và mũ bằng nút ✏️ cạnh tên; con vật hiện ở đó, kéo để xoay xem.
+Nuôi chung một con trên nhiều máy: ✏️ → Đồng bộ, tạo mã ở máy này rồi nhập ở máy kia.
 
 ## Chạy thử
 

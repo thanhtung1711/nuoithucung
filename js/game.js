@@ -1627,5 +1627,15 @@
     weight.stand.value = 0;
     resize();
   }
+  Sync.start({
+    busy: () => Boolean(picked || carried || (play && play !== 'bed')),
+    refresh() { // another device's save has just been loaded
+      ageShown = Care.age().index;
+      showPlace();
+      Whims.leave();
+      setPlay(Care.asleep ? 'bed' : null);
+      waiting = false;
+    }
+  });
   requestAnimationFrame(now => { last = now; frame(now); });
 })();
