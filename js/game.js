@@ -2,7 +2,9 @@
 // Everything that changes goes through a spring or an ease, so nothing jumps.
 (() => {
   const canvas = document.getElementById('stage');
-  const ctx = canvas.getContext('2d');
+  // Two layers with the pet in between: the place and what is behind the pet, and what is in front
+  const under = canvas.getContext('2d'), over = document.getElementById('front').getContext('2d');
+  let ctx = under; // the one to draw on now
   const menu = document.getElementById('clips');
   const bar = document.getElementById('bar');
   const toolMenu = document.getElementById('tools');
@@ -50,12 +52,14 @@
   let cycle = 0, idle = 0, time = 0, last = 0, rest = 0, saveAt = 5;
 
   function resize() {
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = Math.min(2, window.devicePixelRatio || 1); // sharper costs phones a lot and hardly shows
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    for (const layer of [under, over]) {
+      layer.canvas.width = Math.round(width * ratio);
+      layer.canvas.height = Math.round(height * ratio);
+      layer.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
     scale = clamp(Math.min(width, height) / 400, 1.15, 2);
     Yard.resize(width, height, scale, ratio);
     keepBallInside();
@@ -1383,7 +1387,10 @@
     return p;
   }
 
-  function render() {
+  // still = the picture stays like this for a while, without the pet's own layer
+  function render(still = false) {
+    ctx = under;
+    over.clearRect(0, 0, width, height);
     const view = { width, height, scale, horizon: Yard.horizon(), top: Yard.top(), bottom: lowest() };
     if (play === 'walk') {
       Walk.draw(ctx, view);
@@ -1396,7 +1403,8 @@
     if (food && bowlBehind) drawBowl();
     drawHoop(false);
     const spin = doing('spin') ? Math.PI * 2 * trickShare(0.1, 0.9) : 0;
-    Dog.draw(ctx, x.value, y.value, scale, yaw.value + spin, currentPose(), time);
+    Dog.draw(under, over, x.value, y.value, scale, yaw.value + spin, currentPose(), time, still);
+    ctx = over;
     drawHoop(true);
     if (food && !bowlBehind) drawBowl();
     if (tugging) drawRope();
@@ -1419,16 +1427,20 @@
     }
   }
 
+  let waiting = false; // for the panel to close
   function frame(now) {
     // Split the whole frame evenly: leftover time would show up as jitter.
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (Pet.choosing) { // the game waits, so only one pet has to be drawn
       Care.pass();
+      if (!waiting) render(true);
+      waiting = true;
       Pet.preview(now / 1000, grown.value);
       requestAnimationFrame(frame);
       return;
     }
+    waiting = false;
     const steps = Math.ceil(dt / STEP);
     for (let i = 0; i < steps; i++) step(dt / steps);
     Care.pass();
@@ -1550,7 +1562,7 @@
   });
   window.addEventListener('resize', () => {
     resize();
-    if (Pet.choosing) render(); // resizing wiped the waiting picture
+    waiting = false; // resizing wiped the picture
   });
 
   addButton('', 'Tự do');

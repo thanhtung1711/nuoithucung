@@ -8,7 +8,7 @@ const Pet = (() => {
   let changed = () => {};
   const panel = document.getElementById('pet');
   const view = document.getElementById('pet-view');
-  const ctx = view.getContext('2d');
+  const under = view.getContext('2d'), over = document.getElementById('pet-front').getContext('2d');
   const FACING = 0.5; // turned a little to the side when the panel opens
   let yaw = FACING;
   const tidy = text => String(text).replace(/\s+/g, ' ').trim().slice(0, MAX);
@@ -81,17 +81,19 @@ const Pet = (() => {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const width = view.clientWidth, height = view.clientHeight;
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
-    if (view.width !== w || view.height !== h) {
-      view.width = w;
-      view.height = h;
+    for (const layer of [under, over]) {
+      if (layer.canvas.width !== w || layer.canvas.height !== h) {
+        layer.canvas.width = w;
+        layer.canvas.height = h;
+      }
+      layer.setTransform(ratio, 0, 0, ratio, 0, 0);
+      layer.clearRect(0, 0, width, height);
     }
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
     const pose = Dog.poseAt('stand', time);
     pose.eye *= Math.min(1, Math.max(0.05, Math.abs((time % 3.7) - 0.1) / 0.09)); // blinks
     pose.grown = grown;
     const fit = Math.min(height / (120 + 20 * grown), width / (128 + 16 * grown)); // room for tall ears, hats and long bodies
-    Dog.draw(ctx, width / 2, height * 0.9, fit, yaw, pose, time);
+    Dog.draw(under, over, width / 2, height * 0.9, fit, yaw, pose, time);
   }
 
   function letTurn() {
