@@ -182,9 +182,23 @@ const BEHAVIOR = {
   maxCycles: 3.2,      // most step cycles per second
   turnRate: 13,        // higher = turns quicker
   sitAfter: 4,         // seconds without moving
-  sleepAfter: 12,
   petFrom: 110,        // how much stroking (dog units) makes the dog happy
   petFade: 70          // how fast that wears off, per second
+};
+
+// What the pet does by itself when left alone. from = the clip it grows out of,
+// turn = how far it turns sideways so that the act shows, calm = also when it is hungry, dirty or bored
+const WHIMS = {
+  stretch:   { time: 3.8, from: 'stand', turn: 1.25, calm: true },
+  scratch:   { time: 3.4, from: 'sit', turn: 0.95, calm: true },
+  roll:      { time: 6, from: 'sleep' },
+  butterfly: { time: 15, from: 'stand', outdoors: true }
+};
+const WHIM_TIMES = {     // seconds
+  first: 5,            // before the first one
+  gap: [4, 8],         // between two
+  actsBeforeNap: 6,
+  nap: 40
 };
 
 const BALL = {         // the same for every toy

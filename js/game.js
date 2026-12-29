@@ -84,12 +84,14 @@
 
   // Runs after the ball, or chases the pointer from a distance and stops next to it.
   function move(dt) {
-    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && y.value > lowest() + 3 * scale); // only makes room for the buttons
-    const after = ['chase', 'eat', 'bed', 'tug', 'game'].includes(play) || stays;
+    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && y.value > lowest() + 3 * scale) || (Whims.name && !Whims.chasing); // only makes room for the buttons
+    const hunting = Whims.chasing;
+    const after = ['chase', 'eat', 'bed', 'tug', 'game'].includes(play) || stays || hunting;
     if (play === 'walk') return stroll(dt);
     const to = play === 'game' ? { x: goal().x, y: lowest() } : stays ? { x: x.value, y: Math.min(y.value, lowest()) }
       : play === 'bed' ? Yard.bed()
       : play === 'tug' ? beside(ball, tugging ? 30 : 12)
+      : hunting ? beside(Whims.butterfly, -14)
       : after ? beside(play === 'eat' ? bowl : ball) : goal();
     const dx = to.x - x.value, dy = to.y - y.value;
     const distance = Math.hypot(dx, dy) / scale;
@@ -172,6 +174,7 @@
   const showPlace = () => Yard.show(Care.facts.place, Care.found.slice(-6).map(key => PRESENTS[key].icon));
   function changePlace() {
     veil = 1;
+    Whims.leave();
     showPlace();
   }
 
@@ -237,7 +240,14 @@
     if (picked === 'bark' && !barking) pick(null);
 
     // What to do
-    idle = pace > 8 || barking || picked || play || petted ? 0 : idle + dt;
+    const free = !barking && !picked && !play && !petted && !toysOpen;
+    idle = (pace > 8 && !Whims.name) || !free ? 0 : idle + dt;
+    if (Whims.name && Math.hypot(pointer.x - leftAt.x, pointer.y - leftAt.y) > 60 * scale) Whims.stop(); // called away
+    if (!Whims.name) leftAt = { x: pointer.x, y: pointer.y };
+    Whims.step(dt, time, {
+      free: free && (pace < 8 || Boolean(Whims.name)), idle, cheerful: !sadNow, outdoors: Care.facts.place !== 'room', near: near < 40,
+      area: { left: 0, right: width, top: Yard.top(), bottom: lowest(), scale }
+    });
     let walk = ramp(B.walkFrom, pace), run = ramp(B.runFrom, pace);
     if (picked) {
       walk = picked === 'walk' || picked === 'run' ? 1 : 0;
@@ -251,7 +261,7 @@
       : inBed || (play === 'dizzy' && dizzyShare(0.3, 0.4) * (1 - dizzyShare(0.72, 0.8)) > 0.5) ? 'sleep'
       : play === 'train' ? (trick && trick.good ? TRICKS[trick.name].from : 'sit')
       : petted || play === 'brush' || play === 'vet' || play === 'eat' && !food || (play === 'bath' && !shaking()) ? 'sit'
-      : idle > B.sleepAfter ? 'sleep' : idle > B.sitAfter ? 'sit' : 'stand';
+      : Whims.from || (Whims.napping ? 'sleep' : idle > B.sitAfter ? 'sit' : 'stand');
     for (const name in weight) {
       let wanted = 0;
       if (name === 'run') wanted = walk * run;
@@ -292,8 +302,11 @@
     } else if (pace > 14) {
       heading = Math.atan2(x.speed, y.speed * DEPTH);
       rest = 0;
-    } else if ((rest += dt) > 0.8) {
-      heading = wrap(yaw.value) < 0 ? -FACE_VIEWER : FACE_VIEWER;
+    } else if (Whims.name === 'butterfly' && Whims.butterfly) {
+      heading = Math.atan2(Whims.butterfly.x - x.value, (Whims.butterfly.y - y.value) * DEPTH + 20 * scale);
+      rest = 0;
+    } else if ((rest += dt) > 0.8 || Whims.name) {
+      heading = (wrap(yaw.value) < 0 ? -1 : 1) * (Whims.turn || FACE_VIEWER);
     }
     const turn = wrap(heading - yaw.value);
     // Slow turn when settling, quick turn when following
@@ -302,7 +315,7 @@
     // Follow-through: head leads the turn, hips and tail trail behind it
     // At rest the head glances at the pointer instead
     const glance = wrap(Math.atan2(pointer.x - x.value, (pointer.y + 50 * scale - y.value) * DEPTH) - yaw.value);
-    const wanted = !picked && idle > 0.3 && idle < B.sleepAfter
+    const wanted = !picked && idle > 0.3 && !Whims.name && !Whims.napping
       ? clamp(glance, -0.6, 0.6) * clamp(3 - Math.abs(glance), 0, 1) // ignores what is right behind
       : clamp(turn, -0.9, 0.9) * 0.55;
     pull(look, wanted - look.value, 9, 1, dt);
@@ -549,6 +562,7 @@
   // ---------- Petting ----------
 
   let strokes = 0;     // how much the dog was stroked lately
+  let leftAt = { x: 0, y: 0 }; // where the pointer was when the pet began something by itself
   let petted = false;
   let heartAt = 0;
   let hearts = [];
@@ -1268,7 +1282,7 @@
     if (calm) return;
     const puzzled = trick && !trick.good;
     const name = Care.wants();
-    if (!puzzled && (!name || sad.value < 0.5 || time - barkAt < DOG_CLIPS.bark.duration || idle > B.sleepAfter)) return;
+    if (!puzzled && (!name || sad.value < 0.5 || time - barkAt < DOG_CLIPS.bark.duration || Whims.name || Whims.napping)) return;
     const side = Math.sin(yaw.value) < 0 ? 1 : -1; // behind the head
     const bx = x.value + side * 34 * big(), by = y.value - (88 + 6 * grown.value) * big() + Math.sin(time * 2) * 2 * scale;
     circle(bx - side * 13 * scale, by + 21 * scale, 3 * scale, '#FFFFFF');
@@ -1358,6 +1372,7 @@
     }
     if (play === 'watch') p.tailSide += 0.45 * Math.sin(time * 14);
     p.grown = grown.value;
+    Whims.pose(p, yaw.value);
     poseTrick(p);
     p.ball = null;
     if (carried) {
@@ -1391,6 +1406,7 @@
     if (!carried && !away && !behind) drawBall();
     if (play === 'walk') Walk.drawItems(ctx, view, { x: x.value, y: y.value }, true, time, emoji);
     if (play === 'game') Catch.draw(ctx, scale, time, emoji);
+    if (!away) Whims.draw(ctx, scale, emoji);
     drawHearts();
     drawWish();
     if (night.value > 0.01) {
