@@ -1,0 +1,5 @@
+{
+  // Plain JavaScript: the editor should not check it by TypeScript's rules
+  "compilerOptions": { "checkJs": false, "target": "es2022", "lib": ["es2022", "dom", "dom.iterable"] },
+  "include": ["js"]
+}
