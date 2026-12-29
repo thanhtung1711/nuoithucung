@@ -249,7 +249,7 @@ const CARE_ACTIONS = {
   bath: { icon: '🛁', label: 'Tắm' },
   brush: { icon: '✨', label: 'Chải lông', hint: 'Chải chậm rãi khắp người {dog} cho mượt lông.' },
   toys: { icon: '🎾', label: 'Đồ chơi' },
-  walk: { icon: '🐾', label: 'Đi dạo', hint: 'Đưa chuột hoặc chạm sang bên phải để dắt {dog} đi, lên xuống để nhặt đồ.' },
+  walk: { icon: '🐾', label: 'Đi dạo', hint: 'Trỏ bên phải {dog} để đi tới, bên trái để quay lại, lên xuống để nhặt đồ.' },
   game: { icon: '🧺', label: 'Hứng xương', hint: 'Đưa {dog} chạy qua lại để hứng xương, né mấy chiếc tất.' },
   train: { icon: '🎓', label: 'Dạy trò', hint: 'Chọn một trò để dạy {dog}. Tập vài lần là quen.' },
   vet:  { icon: '🩺', label: 'Khám bệnh' },

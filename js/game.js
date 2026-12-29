@@ -110,12 +110,16 @@
   }
 
   // On a walk the pet stays put sideways and the street moves.
-  const strolling = spring(0); // dog units per second
+  const strolling = spring(0); // dog units per second, below 0 = walking back
+  let way = 1;                 // which way it faces: 1 = onwards, -1 = back
   const lane = () => clamp((y.value - Yard.top()) / Math.max(1, lowest() - Yard.top()), 0, 1);
 
   function stroll(dt) {
-    const lead = (pointer.x - x.value) / scale - 30;
-    const wanted = lead > 0 ? clamp(lead * 1.6, 40, WALK.topSpeed) : 0;
+    const lead = (pointer.x - x.value) / scale, far = Math.abs(lead) - 30;
+    // There is less room on the left, so it speeds up sooner that way
+    let wanted = far > 0 ? Math.sign(lead) * clamp(far * (lead > 0 ? 1.6 : 3), 40, WALK.topSpeed) : 0;
+    wanted = Math.max(wanted, -4 * Walk.trip); // slows down to a stop where the walk began
+    if (Math.abs(strolling.value) > 14) way = Math.sign(strolling.value);
     pull(strolling, wanted - strolling.value, 5, 1, dt);
     const speed = (to, from, most) => clamp((to - from) * 3, -most * scale, most * scale);
     pull(vx, speed(width * 0.32, x.value, 190) - vx.value, B.paceRate, 1, dt);
@@ -125,7 +129,7 @@
     x.value += x.speed * dt;
     y.value += y.speed * dt;
     chasing = false;
-    for (const kind of Walk.step(strolling.value * dt, lane(), time)) {
+    for (const kind of Walk.step(strolling.value * dt, way, lane(), time)) {
       Sound.play('ding');
       if (kind === 'gift') return finishWalk();
       Care.add('fun', WALK.fun);
@@ -270,8 +274,8 @@
       heading = Math.atan2(pointer.x - x.value, (pointer.y + 25 * scale - y.value) * DEPTH + 1);
       rest = 0;
     } else if (play === 'walk') {
-      heading = Math.PI / 2 - 0.25;
-      if (strolling.value > 14) heading = Math.atan2(x.speed + strolling.value * scale, y.speed * DEPTH);
+      heading = way * (Math.PI / 2 - 0.25);
+      if (Math.abs(strolling.value) > 14) heading = Math.atan2(x.speed + strolling.value * scale, y.speed * DEPTH);
       rest = 0;
     } else if (doing('hoop')) {
       heading = trick.side * Math.PI / 2;
@@ -667,6 +671,7 @@
     if (name === 'game') Catch.start();
     if (name === 'walk') {
       Walk.start();
+      way = 1;
       veil = 1;
       pointer.x = width * 0.32; // waits until the player leads the way
     }

@@ -16,10 +16,10 @@ const Walk = (() => {
     items.push({ at: WALK.length, lane: 0.5, kind: 'gift', taken: 0 });
   }
 
-  // lane = where the pet walks, 0 (far) to 1 (near). Returns the kinds picked up now.
-  function step(distance, lane, time) {
-    trip = Math.min(WALK.length, trip + distance);
-    const got = items.filter(i => !i.taken && Math.abs(i.at - trip - 25) < 30 && (i.kind === 'gift' || Math.abs(i.lane - lane) < 0.3));
+  // way = 1 onwards, -1 back. lane = where the pet walks, 0 (far) to 1 (near). Returns the kinds picked up now.
+  function step(distance, way, lane, time) {
+    trip = Math.min(WALK.length, Math.max(0, trip + distance));
+    const got = items.filter(i => !i.taken && Math.abs(i.at - trip - 25 * way) < 30 && (i.kind === 'gift' || Math.abs(i.lane - lane) < 0.3));
     for (const item of got) item.taken = time;
     count += got.filter(i => i.kind !== 'gift').length;
     return got.map(i => i.kind);
@@ -116,6 +116,7 @@ const Walk = (() => {
 
   return {
     start, step, draw, drawItems,
+    get trip() { return trip; },
     get count() { return count; },
     get share() { return trip / WALK.length; }
   };
