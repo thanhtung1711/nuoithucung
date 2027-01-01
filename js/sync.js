@@ -1,21 +1,32 @@
-// The same pet on several devices. A save is kept online under a long random code: whoever
-// has the code has the pet. Without a code nothing is ever sent.
+// The same pet on several devices. Signing in with Google keeps one save per account online.
+// Without signing in the pet stays on this device and nothing is ever sent.
 const Sync = (() => {
-  const URL_ = 'https://nuoithucung-e611a-default-rtdb.asia-southeast1.firebasedatabase.app/pets/';
+  const BASE = 'https://nuoithucung-e611a-default-rtdb.asia-southeast1.firebasedatabase.app/';
+  // Not secret: the rules in the database decide who may read and write
+  const CONFIG = {
+    apiKey: 'AIzaSyDfFCuNFBtZuF8LDeW2KVm1pyaGLnnCMAk',
+    authDomain: 'nuoithucung-e611a.firebaseapp.com',
+    projectId: 'nuoithucung-e611a',
+    appId: '1:698059678989:web:77798c75123ef78fe87c44'
+  };
+  const SDK = 'https://www.gstatic.com/firebasejs/12.15.0/'; // only loaded when signing in is needed
   const KEY = 'nuoithucung.sync';
   const EVERY = 20;       // seconds between two looks at the online save
   const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'; // none that look alike
-  const LENGTH = 20;
-  // code = null when this device plays alone, seen = stamp of the online save it last had,
+  // uid = account this pet belongs to, stays after signing out, on = signed in,
+  // seen = stamp of the online save it last had, mark = the pet as it was then,
   // touched = when something last changed here that is not online yet, 0 = all sent,
-  // mark = the pet as it was then
-  const state = { me: random(8), code: null, seen: 0, touched: 0, mark: '' };
+  // code = from before there were accounts: the code this pet was shared with
+  const state = { me: random(8), uid: null, on: false, seen: 0, touched: 0, mark: '', code: null };
   let game = null;        // { busy(), refresh() } from game.js
   let working = false;
-  let offer = null;       // { code, online }: a pet found online, waiting for a choice
+  let offer = null;       // { user, online }: the account has another pet, waiting for a choice
+  let loading = null;     // promise of the sign-in library
+  let auth = null, lib = null;
+  let token = '';         // the last one used, for when the page is closing
 
   const $ = id => document.getElementById(id);
-  const input = $('sync-code'), note = $('sync-note');
+  const note = $('sync-note'), login = $('sync-login');
 
   function random(length) {
     return Array.from(crypto.getRandomValues(new Uint32Array(length)), n => LETTERS[n % LETTERS.length]).join('');
@@ -23,11 +34,13 @@ const Sync = (() => {
 
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && typeof saved.me === 'string') state.me = saved.me;
-    if (saved && isCode(saved.code)) Object.assign(state, { code: saved.code, seen: Number(saved.seen) || 0, touched: Number(saved.touched) || 0, mark: saved.mark });
+    if (saved && typeof saved.me === 'string') {
+      state.me = saved.me;
+      if (/^[a-z0-9]{20}$/.test(saved.code)) state.code = saved.code;
+      if (typeof saved.uid === 'string') Object.assign(state, { uid: saved.uid, on: Boolean(saved.on) });
+      Object.assign(state, { seen: Number(saved.seen) || 0, touched: Number(saved.touched) || 0, mark: saved.mark });
+    }
   } catch { /* storage blocked or damaged: plays alone */ }
-
-  function isCode(text) { return typeof text === 'string' && /^[a-z0-9]{20}$/.test(text); }
 
   function keep() {
     try {
@@ -49,22 +62,41 @@ const Sync = (() => {
     keep();
   }
 
+  // ---------- Account ----------
+
+  // Loads the library once; after a failure the next call tries again
+  function ready() {
+    loading ||= Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`)]).then(async ([app, module]) => {
+      lib = module;
+      auth = lib.getAuth(app.initializeApp(CONFIG));
+      auth.languageCode = 'vi';
+      await auth.authStateReady();
+      if (auth.currentUser && !state.on) await lib.signOut(auth); // left without choosing a pet
+    }).catch(error => {
+      loading = null;
+      throw error;
+    });
+    return loading;
+  }
+
   // ---------- Online ----------
 
-  // The online save as { at, by, care, pet }, or null when there is none
-  async function read(code) {
-    const answer = await fetch(`${URL_}${code}.json`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const place = async user => `users/${user.uid}.json?auth=${token = await user.getIdToken()}`;
+
+  // The online save as { at, by, code, care, pet }, or null when there is none
+  async function read(path) {
+    const answer = await fetch(BASE + path, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
     if (!answer.ok) throw new Error(answer.status);
     const found = await answer.json();
     if (!found) return null;
     const save = JSON.parse(found.save);
-    return { at: found.at, by: save.by, care: save.care || {}, pet: save.pet || {} };
+    return { at: found.at, by: save.by, code: save.code, care: save.care || {}, pet: save.pet || {} };
   }
 
   // Sent as plain text so that it also gets through while the page is closing
-  async function write(code, closing = false) {
-    const save = JSON.stringify({ by: state.me, care: Care.snapshot(), pet: Pet.snapshot() });
-    const answer = await fetch(`${URL_}${code}.json?x-http-method-override=PUT`, {
+  async function write(path, closing = false) {
+    const save = JSON.stringify({ by: state.me, code: state.code, care: Care.snapshot(), pet: Pet.snapshot() });
+    const answer = await fetch(`${BASE}${path}&x-http-method-override=PUT`, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' }, keepalive: closing,
       signal: closing ? undefined : AbortSignal.timeout(10000),
       body: JSON.stringify({ at: { '.sv': 'timestamp' }, save })
@@ -73,11 +105,10 @@ const Sync = (() => {
     return (await answer.json()).at;
   }
 
-  async function send() {
+  async function send(user) {
     notice();
-    const from = state.touched, code = state.code, at = await write(code);
+    const from = state.touched, at = await write(await place(user));
     notice(); // may have gone on meanwhile
-    if (state.code !== code) return; // stopped in the meantime
     state.seen = at;
     if (state.touched === from) state.touched = 0;
     keep();
@@ -95,24 +126,39 @@ const Sync = (() => {
     game.refresh();
   }
 
+  const isNews = online => Boolean(online) && online.at !== state.seen && online.by !== state.me;
+
+  // The same pet was played with elsewhere: the last one played with wins
+  function settle(online) {
+    if (!isNews(online)) return;
+    if (state.touched < online.at) take(online);
+    else Care.merge(online.care); // played here last, but keep what the other one found
+  }
+
   async function sync() {
-    if (!state.code || working || offer) return;
+    if (state.uid || state.code) notice(); // also while signed out, to know later which one is the newest
+    if (!state.on || working) return;
     working = true;
     try {
-      const code = state.code, online = await read(code);
-      if (state.code !== code) return;
+      await ready();
+      const user = auth.currentUser;
+      if (!user || user.uid !== state.uid) { // signed out in another tab, or by Google
+        state.on = false;
+        keep();
+        tell('Đăng nhập lại để sao lưu tiếp nhé.');
+        return;
+      }
+      const online = await read(await place(user));
       notice();
-      const news = online && online.at !== state.seen && online.by !== state.me;
-      if (news && state.touched < online.at) {
-        if (game.busy()) return; // in the middle of something: next time
-        take(online);
-      } else if (news) Care.merge(online.care); // played here last, but keep what the other one found
-      if (state.touched || !online) await send();
-      tell(`Đã đồng bộ lúc ${new Date().toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' })}.`);
+      if (isNews(online) && state.touched < online.at && game.busy()) return; // in the middle of something: next time
+      settle(online);
+      if (state.touched || !online) await send(user);
+      tell(`Đã sao lưu lúc ${new Date().toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' })}.`);
     } catch {
-      tell('Chưa có mạng. Cứ chơi, lát nữa game tự lưu.');
+      tell('Chưa sao lưu được. Cứ chơi, lát nữa game tự thử lại.');
     } finally {
       working = false;
+      show();
     }
   }
 
@@ -121,48 +167,80 @@ const Sync = (() => {
   function tell(text) { note.textContent = text; }
 
   function show() {
-    const page = $('sync');
-    page.dataset.state = offer ? 'choose' : state.code ? 'on' : 'off';
-    input.readOnly = Boolean(state.code);
-    if (state.code) input.value = state.code.match(/.{5}/g).join('-');
+    $('sync').dataset.state = offer ? 'choose' : state.on ? 'on' : 'off';
+    $('sync-who').textContent = (state.on && auth && auth.currentUser && auth.currentUser.email) || 'Đã đăng nhập';
   }
 
-  async function create() {
-    const code = random(LENGTH);
-    tell('Đang tạo mã...');
+  // The library has to be there before the click, or the browser blocks the Google window
+  async function prepare() {
+    if (location.protocol === 'file:') {
+      login.disabled = true;
+      return tell('Thú đang lưu trên máy này. Muốn sao lưu thì mở game bằng địa chỉ web rồi đăng nhập.');
+    }
+    if (auth || login.disabled) return;
+    login.disabled = true;
     try {
-      const was = mark(), at = await write(code);
-      Object.assign(state, { code, seen: at, touched: 0, mark: was });
-      keep();
-      tell('Nhập mã này ở máy kia. Giữ kỹ, ai có mã là vào được.');
+      await ready();
     } catch {
-      tell('Chưa tạo được mã. Kiểm tra mạng rồi thử lại.');
+      if (!state.on) tell('Chưa mở được phần đăng nhập. Kiểm tra mạng rồi bấm lại thẻ này.');
+      return;
+    } finally {
+      login.disabled = false;
     }
     show();
   }
 
-  async function join() {
-    const code = input.value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (!isCode(code)) return tell('Mã có 20 chữ và số. Xem lại giúp nhé.');
-    tell('Đang tìm...');
+  async function enter() {
+    if (!auth) return prepare();
+    if (working) return;
+    working = login.disabled = true;
+    tell('Đang chờ bạn đăng nhập...');
     try {
-      const online = await read(code);
-      if (!online) return tell('Không tìm thấy mã này.');
-      offer = { code, online };
-      $('sync-theirs').textContent = `Lấy ${Pet.nameOf(online.pet)} (theo mã)`;
+      const { user } = await lib.signInWithPopup(auth, new lib.GoogleAuthProvider());
+      tell('Đang tìm bản lưu...');
+      await link(user);
+    } catch (error) {
+      if (auth.currentUser) await lib.signOut(auth).catch(() => {});
+      tell({
+        'auth/popup-closed-by-user': 'Chưa đăng nhập. Thú vẫn lưu trên máy này.',
+        'auth/cancelled-popup-request': 'Chưa đăng nhập. Thú vẫn lưu trên máy này.',
+        'auth/popup-blocked': 'Trình duyệt đang chặn cửa sổ đăng nhập. Cho phép rồi thử lại nhé.'
+      }[error.code] || 'Chưa đăng nhập được. Kiểm tra mạng rồi thử lại.');
+    } finally {
+      working = login.disabled = false;
+      show();
+    }
+    if (state.on) await sync();
+  }
+
+  // Ties the pet here to the account, or asks when the account already has another one
+  async function link(user) {
+    const online = await read(await place(user));
+    if (state.code && !state.uid) { // shared with a code until now: start from its newest save
+      const shared = await read(`pets/${state.code}.json`);
+      notice();
+      settle(shared);
+    }
+    const same = state.uid === user.uid || (online && online.code && online.code === state.code);
+    if (online && !same) {
+      if (!Pet.choosing) return lib.signOut(auth); // the panel was closed meanwhile
+      offer = { user, online };
+      $('sync-theirs').textContent = `Lấy ${Pet.nameOf(online.pet)} (tài khoản)`;
       $('sync-mine').textContent = `Giữ ${Pet.nameOf(Pet.snapshot())} (máy này)`;
-      tell('Hai máy sẽ nuôi chung một con. Con còn lại sẽ mất.');
-    } catch {
-      tell('Chưa tìm được. Kiểm tra mạng rồi thử lại.');
+      return tell('Mỗi tài khoản nuôi một con. Con còn lại sẽ mất.');
     }
-    show();
+    if (!online) Object.assign(state, { mark: mark(), touched: Date.now() });
+    Object.assign(state, { uid: user.uid, on: true });
+    keep();
   }
 
   async function choose(theirs) {
-    const { code, online } = offer;
+    if (!offer) return;
+    const { user, online } = offer;
     offer = null;
-    Object.assign(state, { code, seen: online.at, touched: 0 });
+    Object.assign(state, { uid: user.uid, on: true, seen: online.at, touched: 0 });
     if (theirs) {
+      state.code = online.code || null;
       if (Care.load(online.care)) state.touched = Date.now(); // the book here had more in it
       Pet.load(online.pet);
       Care.save();
@@ -177,48 +255,51 @@ const Sync = (() => {
     await sync();
   }
 
-  async function copy() {
-    input.select();
+  async function leave() {
+    if (working) return;
+    working = $('sync-leave').disabled = true;
     try {
-      await navigator.clipboard.writeText(input.value);
-      tell('Đã chép mã.');
+      await ready();
+      notice();
+      const user = auth.currentUser;
+      if (state.touched && user && user.uid === state.uid) await send(user).catch(() => {}); // stays marked as not sent
+      await lib.signOut(auth);
+      state.on = false;
+      token = '';
+      keep();
+      tell('Đã đăng xuất. Thú vẫn ở trên máy này.');
     } catch {
-      tell('Nhấn giữ vào mã để chép.');
+      tell('Chưa đăng xuất được. Kiểm tra mạng rồi thử lại.');
+    } finally {
+      working = $('sync-leave').disabled = false;
+      show();
     }
-  }
-
-  function leave() {
-    Object.assign(state, { code: null, seen: 0, touched: 0 });
-    keep();
-    tell('Máy này đã thôi đồng bộ. Mã ở trên vẫn dùng lại được.');
-    show();
   }
 
   function start(from) {
     game = from;
-    $('sync-create').addEventListener('click', create);
-    $('sync-join').addEventListener('click', join);
-    $('sync-copy').addEventListener('click', copy);
+    login.addEventListener('click', enter);
     $('sync-leave').addEventListener('click', leave);
     $('sync-theirs').addEventListener('click', () => choose(true));
     $('sync-mine').addEventListener('click', () => choose(false));
-    input.addEventListener('keydown', e => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault(); // would close the panel
-      if (!state.code && !offer) join();
-    });
+    $('sync-tab').addEventListener('click', prepare);
     $('pet').addEventListener('close', () => { // no answer: nothing changes
+      if (!offer) return;
       offer = null;
+      lib.signOut(auth).catch(() => {});
+      tell('Chưa đăng nhập. Thú vẫn lưu trên máy này.');
       show();
     });
-    tell(state.code ? 'Đang đồng bộ...' : 'Tạo mã ở máy này rồi nhập ở máy kia, hoặc ngược lại.');
+    tell(state.on ? 'Đang sao lưu...'
+      : state.code && !state.uid ? 'Mã thú cưng đã được thay bằng tài khoản Google. Đăng nhập để nuôi chung tiếp.'
+      : 'Thú đang lưu trên máy này. Đăng nhập để không bị mất và chơi được trên máy khác.');
     show();
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) sync();
-      else if (state.code) {
+      else if (state.on && token) {
         Care.save();
         notice();
-        if (state.touched) write(state.code, true).catch(() => {}); // goes again next time if it did not get through
+        if (state.touched) write(`users/${state.uid}.json?auth=${token}`, true).catch(() => {}); // goes again next time if it did not get through
       }
     });
     window.addEventListener('online', sync);

@@ -44,7 +44,7 @@
         <button type="button" data-tab="coat">Màu lông</button>
         <button type="button" data-tab="collar">Vòng cổ</button>
         <button type="button" data-tab="hat">Mũ</button>
-        <button type="button" data-tab="sync">Đồng bộ</button>
+        <button type="button" data-tab="sync" id="sync-tab">Sao lưu</button>
       </div>
       <div data-page="name"><input id="pet-name" type="text" autocomplete="off" aria-label="Tên thú cưng" placeholder="Tên thú cưng, ví dụ: Mực"></div>
       <div data-page="kind" id="kind-choices" class="choices" role="radiogroup" aria-label="Giống"></div>
@@ -53,11 +53,9 @@
       <div data-page="hat" id="hat-choices" class="choices" role="radiogroup" aria-label="Mũ"></div>
       <div data-page="sync" id="sync">
         <div class="row">
-          <button type="button" id="sync-create">Tạo mã</button>
-          <input id="sync-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Mã thú cưng" placeholder="hoặc nhập mã">
-          <button type="button" id="sync-join">Ghép</button>
-          <button type="button" id="sync-copy">Chép</button>
-          <button type="button" id="sync-leave">Ngừng</button>
+          <button type="button" id="sync-login">Đăng nhập bằng Google</button>
+          <span id="sync-who"></span>
+          <button type="button" id="sync-leave">Đăng xuất</button>
           <button type="button" id="sync-theirs"></button>
           <button type="button" id="sync-mine"></button>
         </div>

@@ -9,7 +9,7 @@ Nút 🍃 ẩn hết chữ và nút, chỉ còn con vật và khung cảnh.
 Nút 🧘 để thở chậm cùng con vật trong 2 phút.
 Chăm đều thì con vật lớn dần. Có 6 giống: Cún, Corgi, Husky, Poodle, Mèo, Thỏ.
 Đặt tên, đổi màu lông, đeo vòng cổ và mũ bằng nút ✏️ cạnh tên; con vật hiện ở đó, kéo để xoay xem.
-Nuôi chung một con trên nhiều máy: ✏️ → Đồng bộ, tạo mã ở máy này rồi nhập ở máy kia.
+Không cần đăng nhập, thú lưu trên máy. Muốn sao lưu hoặc nuôi chung một con trên nhiều máy: ✏️ → Sao lưu, đăng nhập bằng Google (chỉ dùng được khi mở bằng địa chỉ web).
 
 ## Chạy thử
 
