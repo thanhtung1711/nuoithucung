@@ -14,8 +14,21 @@
 * { box-sizing: border-box; }
 
 /* A gradient cannot fade, so the plain colour of a button is always its background-color. */
-button { transition: background-color 0.3s, box-shadow 0.3s; }
-.choices span { transition: border-color 0.3s; }
+button { transition: background-color 0.3s, box-shadow 0.3s, scale 0.12s; }
+.choices span { transition: border-color 0.3s, scale 0.12s; }
+/* Sinks a little under the finger. Not a transform, which the nudge of the next step uses. */
+button:not(:disabled):active, .choices label:active span { scale: 0.95; }
+
+/* Panels open softly. */
+dialog[open] { animation: open 0.25s ease-out; }
+dialog[open]::backdrop { animation: appear 0.25s ease-out; }
+@keyframes open { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] { animation-name: appear; }
+  button:not(:disabled):active, .choices label:active span { scale: none; }
+}
+
 /* Only with a mouse: a tap would leave the button hovered. */
 @media (hover: hover) {
   button:not(:disabled):hover {
@@ -125,7 +138,7 @@ header p { margin: 4px 56px 0 0; } /* room for the sound button */
 }
 
 #open-book { top: 70px; }
-#calm { top: 126px; transition: opacity 0.4s, background-color 0.3s, box-shadow 0.3s; }
+#calm { top: 126px; transition: opacity 0.4s, background-color 0.3s, box-shadow 0.3s, scale 0.12s; }
 #breathe { top: 182px; }
 #open-book[hidden], #calm[hidden], #breathe[hidden] { display: none; }
 .calm header, .calm #bar, .calm #mute, .calm #open-book, .calm #breathe { display: none; }
