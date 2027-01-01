@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Nuôi Thú Cưng</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/help.css">
 </head>
 <body>
   <canvas id="stage" role="img" aria-label="Thú cưng đi theo chuột"></canvas>
@@ -15,7 +16,7 @@
       <button type="button" id="edit" aria-label="Đặt tên và trang điểm" title="Đặt tên và trang điểm">✏️</button>
       <span id="age"></span>
     </div>
-    <p id="hint"></p>
+    <p><span id="hint"></span> <button type="button" id="open-help" aria-label="Cách chơi" title="Cách chơi">?</button></p>
     <div id="needs"></div>
   </header>
   <button type="button" id="mute"></button>
@@ -72,6 +73,14 @@
       <button class="done" autofocus>Đóng</button>
     </form>
   </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <form method="dialog">
+      <h2 id="help-title">Cách chơi</h2>
+      <div id="help-items"></div>
+      <p id="help-note"></p>
+      <button class="done" autofocus>Đóng</button>
+    </form>
+  </dialog>
   <script src="js/data.js"></script>
   <script src="js/dog.js"></script>
   <script src="js/sound.js"></script>
@@ -79,6 +88,7 @@
   <script src="js/yard.js"></script>
   <script src="js/pet.js"></script>
   <script src="js/book.js"></script>
+  <script src="js/help.js"></script>
   <script src="js/walk.js"></script>
   <script src="js/catch.js"></script>
   <script src="js/whims.js"></script>

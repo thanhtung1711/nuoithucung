@@ -16,6 +16,30 @@
   const needs = document.getElementById('needs');
   const hint = document.getElementById('hint');
   let told = HINT;
+  // Which of the first hints are over, kept on this device
+  const GUIDE_KEY = 'nuoithucung.guide';
+  const learned = new Set();
+  let hinted = 0; // seconds the current one has been up
+  try {
+    for (const name of JSON.parse(localStorage.getItem(GUIDE_KEY)) || []) learned.add(name);
+  } catch { /* storage blocked or damaged: shows them again */ }
+  const firstHint = () => Object.keys(FIRST_HINTS).find(name => !learned.has(name));
+  const idleHint = () => FIRST_HINTS[firstHint()] || HINT;
+  function learn(name) {
+    if (learned.has(name)) return;
+    const showing = told === idleHint();
+    learned.add(name);
+    hinted = 0;
+    try {
+      localStorage.setItem(GUIDE_KEY, JSON.stringify([...learned]));
+    } catch { /* storage blocked: lasts until the page is closed */ }
+    if (showing) tell(idleHint());
+  }
+  function passHint(dt) {
+    if (!firstHint() || calm || told !== idleHint()) return;
+    hinted += dt;
+    if (hinted > FIRST_HINT_TIME) learn(firstHint());
+  }
   function tell(text) {
     told = text;
     hint.textContent = Pet.say(text.replace('{toy}', toy().name));
@@ -608,7 +632,7 @@
       found.add(Pet.kind);
       const news = `Hóa ra {dog} thích được ${SPOTS[spot.name]} nhất.`;
       tell(news);
-      setTimeout(() => { if (told === news) tell(HINT); }, 7000);
+      setTimeout(() => { if (told === news) tell(idleHint()); }, 7000);
     }
   }
 
@@ -647,7 +671,11 @@
     strokes = Math.max(0, strokes - B.petFade * (left ? 6 : 1) * dt);
     petted = !play && strokes > (petted ? 15 : B.petFrom);
     pull(happy, (petted ? 1 : 0) - happy.value, 8, 1, dt);
-    if (petted) Care.add('fun', CARE.funPet * dt);
+    if (petted) {
+      Care.add('fun', CARE.funPet * dt);
+      learn('stroke');
+    }
+    passHint(dt);
     if (petted && time > heartAt) {
       heartAt = time + (favourite() ? 0.2 : 0.35);
       addHeart();
@@ -797,11 +825,12 @@
     near = Infinity;
     Care.asleep = next === 'bed';
     document.getElementById('open-book').hidden = next === 'walk' || next === 'game'; // those do not pause
+    document.getElementById('open-help').hidden = next === 'walk' || next === 'game';
     calmButton.hidden = next === 'game'; // needs its score
     breatheButton.hidden = ['walk', 'game', 'bed'].includes(next); // it would cover the cushion on a phone
     if (next !== 'breathe') stopBreathing();
     tool = null;
-    tell((CARE_ACTIONS[next] && CARE_ACTIONS[next].hint) || HINT);
+    tell((CARE_ACTIONS[next] && CARE_ACTIONS[next].hint) || idleHint());
     trick = null;
     brushed = 0;
     showCare();
@@ -812,6 +841,7 @@
 
   // Opens a group, or closes it when it is open already and nothing in it is going on
   function openGroup(name) {
+    if (name === 'care') learn('care');
     const stays = CARE_GROUPS[name].actions.includes(play);
     group = group === name && !stays ? null : name;
     toysOpen = false;
@@ -887,7 +917,7 @@
     toysOpen = false;
     group = null;
     ball.vh = 90 * scale; // a little hop shows where the new toy is
-    tell(toy().hint || HINT);
+    tell(toy().hint || idleHint());
     showCare();
   }
 
@@ -1719,6 +1749,7 @@
     } else point(e);
   });
   canvas.addEventListener('pointerup', e => {
+    if (tugging || play === 'watch') learn('throw');
     if (tugging) winRope(); // letting go = the dog wins
     else if (play === 'watch' || play === 'tug') {
       const first = trail.find(t => e.timeStamp - t.at < 90);

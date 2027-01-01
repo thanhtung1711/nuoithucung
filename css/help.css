@@ -1,0 +1,63 @@
+/* The ? button after the hint, and the page it opens */
+#open-help {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface, #fff);
+  box-shadow: var(--edge, none);
+  color: var(--text, #5c3d2e);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#open-help::after { content: ""; position: absolute; inset: -10px; } /* easier to hit with a finger */
+#open-help[hidden] { display: none; }
+
+#help {
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-panel, 14px);
+  background: #fffaf2;
+  color: inherit;
+  box-shadow: 0 6px 30px rgba(70, 50, 40, 0.25);
+}
+#help::backdrop { background: rgba(70, 50, 40, 0.4); }
+/* The title and the button stay put, only the list scrolls when it has to. */
+#help form { display: flex; flex-direction: column; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 16px; }
+#help h2 { margin: 0 0 8px; font-size: 1.2rem; }
+#help-items { min-height: 0; overflow-y: auto; }
+#help h3 { margin: 10px 0 4px; font-size: 0.9rem; opacity: 0.75; }
+#help section:first-child h3 { margin-top: 0; }
+#help ul { margin: 0; padding: 0; list-style: none; }
+#help li { display: flex; gap: 10px; padding: 3px 0; font-size: 0.95rem; line-height: 1.35; }
+#help li span { flex: none; width: 1.5em; text-align: center; }
+#help-note { margin: 12px 0; text-align: center; font-size: 0.95rem; }
+#help .done {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius, 14px);
+  background: var(--primary, #5c3d2e);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* A phone on its side: the parts next to each other */
+@media (max-height: 480px) and (min-width: 481px) {
+  #help { width: min(760px, calc(100% - 24px)); }
+  #help form { padding: 12px; }
+  #help-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  #help h3 { margin-top: 0; }
+  #help li { gap: 6px; font-size: 0.84rem; }
+  #help-note { margin: 6px 0; }
+}

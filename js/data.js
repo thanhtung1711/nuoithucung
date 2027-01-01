@@ -127,6 +127,35 @@ const ROOM_COLORS = {
 // {dog} becomes the pet's name, {cry} what it does when touched, {toy} the toy.
 const HINT = 'Kéo {toy} rồi thả để ném. Rê lên {dog} để vuốt ve, bấm thì nó {cry}.';
 
+// The first hints on a new device, one at a time. Each goes once it is done, or after a while.
+const FIRST_HINTS = {
+  stroke: 'Rê nhẹ lên {dog} để vuốt ve.',
+  throw: 'Kéo {toy} rồi thả để ném.',
+  care: 'Bấm 🍖 khi muốn cho {dog} ăn hay tắm.'
+};
+const FIRST_HINT_TIME = 25; // seconds
+
+// The page behind the ? button
+const HELP = [
+  { title: 'Chạm và vuốt', items: [
+    ['👋', 'Rê nhẹ lên {dog} để vuốt ve. Mỗi giống thích một chỗ riêng.'],
+    ['🎾', 'Kéo đồ chơi rồi thả để ném.'],
+    ['👆', 'Bấm vào {dog} thì nó {cry}.']
+  ] },
+  { title: 'Nút phía dưới', items: [
+    ['🍖', 'Chăm sóc: cho ăn, tắm, chải lông, khám bệnh.'],
+    ['🎾', 'Chơi: đổi đồ chơi, đi dạo, hứng xương, dạy trò.'],
+    ['🏠', 'Nghỉ: vào nhà hoặc ra sân, đi ngủ.']
+  ] },
+  { title: 'Nút ở trên và bên phải', items: [
+    ['✏️', 'Đặt tên, đổi giống, trang điểm, sao lưu.'],
+    ['📖', 'Xem quà nhặt được khi đi dạo.'],
+    ['🍃', 'Ẩn hết chữ và nút để ngắm.'],
+    ['🧘', 'Thở chậm cùng {dog} trong 2 phút.']
+  ] }
+];
+const HELP_NOTE = 'Bận thì cứ nghỉ. {dog} không sao đâu.';
+
 // Resting key poses. Every value is a number, so poses can be mixed freely.
 // Paws: X = distance from the middle, Y = lift, Z = forward.
 const DOG_POSES = {
