@@ -223,17 +223,30 @@ const BEHAVIOR = {
 
 // What the pet does by itself when left alone. from = the clip it grows out of,
 // turn = how far it turns sideways so that the act shows, calm = also when it is hungry, dirty or bored
+// own = only for the kinds that have it in their NATURES
 const WHIMS = {
   stretch:   { time: 3.8, from: 'stand', turn: 1.25, calm: true },
   scratch:   { time: 3.4, from: 'sit', turn: 0.95, calm: true },
   roll:      { time: 6, from: 'sleep' },
-  butterfly: { time: 15, from: 'stand', outdoors: true }
+  butterfly: { time: 15, from: 'stand', outdoors: true },
+  tail:      { time: 4.2, from: 'stand', own: true },
+  wiggle:    { time: 4, from: 'stand', turn: 2.5, own: true },
+  howl:      { time: 5, from: 'sit', turn: 0.95, own: true },
+  prance:    { time: 4.5, from: 'stand', turn: 0.75, own: true },
+  groom:     { time: 6, from: 'sit', turn: 0.6, calm: true, own: true },
+  binky:     { time: 2.6, from: 'stand', turn: 0.95, own: true }
 };
-const WHIM_TIMES = {     // seconds
-  first: 5,            // before the first one
-  gap: [4, 8],         // between two
-  actsBeforeNap: 6,
-  nap: 40
+const FIRST_WHIM = 5;    // seconds of quiet before the first one
+
+// The character of each kind. likes = how often it picks an act (1 when not named, 0 = never),
+// gap = seconds between two acts, acts = how many before a nap, nap = how long that takes
+const NATURES = {
+  pup:    { likes: { tail: 3, roll: 2 }, gap: [3, 7], acts: 7, nap: 30 },                    // playful
+  corgi:  { likes: { wiggle: 3, butterfly: 1.5 }, gap: [4, 8], acts: 5, nap: 45 },           // jolly, likes its rest
+  husky:  { likes: { howl: 3, butterfly: 2 }, gap: [3, 6], acts: 9, nap: 25 },               // full of energy
+  poodle: { likes: { prance: 3, roll: 0.3, scratch: 0.5 }, gap: [4, 8], acts: 6, nap: 40 },  // elegant
+  cat:    { likes: { groom: 4, stretch: 2, roll: 0.7 }, gap: [6, 11], acts: 3, nap: 70 },    // clean and sleepy
+  rabbit: { likes: { binky: 3, butterfly: 0.5, roll: 0 }, gap: [4, 8], acts: 6, nap: 40 }    // jumps for joy
 };
 
 // Breathing slowly together with the pet

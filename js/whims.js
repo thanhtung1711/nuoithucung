@@ -1,13 +1,14 @@
 // What the pet gets up to by itself while nobody asks for anything: small acts from WHIMS,
-// then a nap, then all over again. game.js says when it is free and where it may go.
+// picked by its character in NATURES, then a nap, then all over again. game.js says when it is free and where it may go.
 const Whims = (() => {
-  const W = WHIM_TIMES;
+  const nature = () => NATURES[Pet.kindName];
   let time = 0;
   let act = null;         // { name, at, turn, side }: the latest act, kept so that its pose can fade out
   let busy = false;       // the act is going on
   let power = 0;          // how much of its pose shows, 0 to 1
   let hop = 0;
-  let nextAt = W.first, acts = 0, napUntil = 0;
+  let spin = 0;           // how far it has turned on the spot
+  let nextAt = FIRST_WHIM, acts = 0, napUntil = 0;
   let butterfly = null;   // x, y = spot on the ground in pixels, h = height above it in dog units
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -17,6 +18,12 @@ const Whims = (() => {
     const k = clamp(((time - act.at) / WHIMS[act.name].time - from) / (to - from), 0, 1);
     return k * k * (3 - 2 * k);
   }
+  // Up and down again between two moments of the act, 0 to 1 to 0
+  function leap(from, to) {
+    const k = clamp(((time - act.at) / WHIMS[act.name].time - from) / (to - from), 0, 1);
+    return Math.sin(Math.PI * k);
+  }
+  const turning = () => busy && act.name === 'tail' && share(0.12, 0.86) % 1 > 0;
   const chasing = () => busy && butterfly && act.name === 'butterfly' && share(0.18, 0.19) > 0 && share(0.8, 0.81) < 1;
 
   function start(name) {
@@ -28,13 +35,15 @@ const Whims = (() => {
   function stop() {
     busy = false;
     if (butterfly) butterfly.leaving = true;
-    nextAt = time + between(W.gap);
+    nextAt = time + between(nature().gap);
   }
 
   function choose(cheerful, outdoors) {
     const names = Object.keys(WHIMS).filter(name =>
       (!act || name !== act.name) && (cheerful || WHIMS[name].calm) && (outdoors || !WHIMS[name].outdoors));
-    start(names[Math.floor(Math.random() * names.length)]);
+    const weights = names.map(name => nature().likes[name] ?? (WHIMS[name].own ? 0 : 1));
+    let pick = Math.random() * weights.reduce((sum, w) => sum + w, 0);
+    start(names.find((name, i) => (pick -= weights[i]) < 0) || 'stretch');
   }
 
   // free = nothing else to do, idle = seconds without moving,
@@ -44,7 +53,7 @@ const Whims = (() => {
     if (!free) {
       if (busy) stop();
       napUntil = acts = 0;
-      nextAt = Math.max(nextAt, time + W.first);
+      nextAt = Math.max(nextAt, time + FIRST_WHIM);
     } else if (busy) {
       if (time - act.at > WHIMS[act.name].time) {
         stop();
@@ -56,11 +65,14 @@ const Whims = (() => {
         start('stretch');
       }
     } else if (idle > 2.5 && time > nextAt) {
-      if (acts >= W.actsBeforeNap) napUntil = time + W.nap;
+      if (acts >= nature().acts) napUntil = time + nature().nap;
       else choose(cheerful, outdoors);
     }
     power += ((busy ? 1 : 0) - power) * (1 - Math.exp(-9 * dt));
     hop += ((near && chasing() ? 1 : 0) - hop) * (1 - Math.exp(-8 * dt));
+    if (busy && act.name === 'tail') spin = act.side * 4 * Math.PI * share(0.12, 0.86);
+    else if (busy && act.name === 'binky') spin = 0.55 * (leap(0.1, 0.45) - leap(0.5, 0.85)) * act.side;
+    else spin = Math.atan2(Math.sin(spin), Math.cos(spin)) * Math.exp(-9 * dt); // called away halfway: turns back the short way
     if (busy && act.name === 'butterfly' && !butterfly) {
       butterfly = { x: act.side < 0 ? area.left - 60 * area.scale : area.right + 60 * area.scale, y: area.top, h: 130, side: act.side, leaving: false };
     }
@@ -125,6 +137,60 @@ const Whims = (() => {
       p.zzz *= 1 - power;
       p.mouth = Math.max(p.mouth, 0.5 * play);
       p.tongue = Math.max(p.tongue, 0.8 * play);
+    } else if (act.name === 'tail') { // round and round after its own tail
+      const on = share(0.04, 0.16) * (1 - share(0.82, 0.96)) * power;
+      p.headYaw += 0.75 * act.side * on;
+      p.headY -= 7 * on;
+      p.tailSide -= 0.8 * act.side * on;
+      p.mouth = Math.max(p.mouth, 0.45 * on);
+      p.tongue = Math.max(p.tongue, 0.6 * on);
+    } else if (act.name === 'wiggle') { // shakes its behind and looks over its shoulder
+      const on = share(0.22, 0.34) * (1 - share(0.84, 0.97)) * power, beat = Math.sin(time * 13) * on;
+      p.pelvisX += 4.5 * beat;
+      p.pelvisY += 2 * on;
+      p.chestY -= 5 * on;
+      p.headY -= 4 * on;
+      p.headYaw -= 0.85 * (Math.sin(yaw) < 0 ? -1 : 1) * on;
+      p.tailSide += 1.1 * beat;
+    } else if (act.name === 'howl') { // twice, without a sound
+      const call = Math.max(share(0.12, 0.24) * (1 - share(0.42, 0.52)), share(0.54, 0.64) * (1 - share(0.84, 0.96))) * power;
+      p.headPitch += 0.8 * call;
+      p.headY += 3 * call;
+      p.ear += 0.35 * call;
+      p.mouth = p.mouth * (1 - call) + (0.5 + 0.08 * Math.sin(time * 9)) * call;
+      p.tongue *= 1 - call;
+      p.eye *= 1 - 0.95 * call;
+    } else if (act.name === 'prance') { // high steps on the spot, chin up
+      const on = share(0.06, 0.18) * (1 - share(0.84, 0.97)) * power, beat = Math.sin(time * 6);
+      for (const [leg, lift] of [['fl', beat], ['fr', -beat], ['br', beat], ['bl', -beat]]) {
+        const up = Math.max(0, lift) * on;
+        p[leg + 'Y'] += (leg[0] === 'f' ? 20 : 7) * up;
+        p[leg + 'Z'] += (leg[0] === 'f' ? 9 : 1) * up;
+      }
+      p.chestY += 1.5 * Math.abs(beat) * on;
+      p.headY += 3 * on;
+      p.headPitch += 0.2 * on;
+      p.headRoll += 0.07 * beat * on;
+      p.tailLift += 0.2 * on;
+    } else if (act.name === 'groom') { // wipes its face with a front paw
+      const on = share(0.06, 0.2) * (1 - share(0.86, 0.98)) * power, beat = Math.sin(time * 7) * on, leg = 'f' + side;
+      p[leg + 'Y'] += 34 * on + 4 * beat;
+      p[leg + 'Z'] += 17 * on;
+      p[leg + 'X'] += out * 3 * on;
+      p.headY += (-5 - 1.5 * Math.sin(time * 7)) * on;
+      p.headPitch -= 0.12 * on;
+      p.headRoll -= 0.16 * out * on;
+      p.eye *= 1 - 0.9 * on;
+    } else if (act.name === 'binky') { // two twisting jumps
+      const up = Math.max(leap(0.1, 0.45), leap(0.5, 0.85)) * power;
+      p.lift = 24 * up;
+      for (const leg of ['bl', 'br']) {
+        p[leg + 'Z'] -= 8 * up;
+        p[leg + 'Y'] += 5 * up;
+      }
+      for (const leg of ['fl', 'fr']) p[leg + 'Y'] += 6 * up;
+      p.headRoll += 0.2 * act.side * up;
+      p.ear += 0.4 * up;
     } else { // follows it with its eyes and hops after it
       const jump = Math.max(0, Math.sin(time * 6.5)) * hop * power;
       p.headPitch += 0.28 * power;
@@ -157,6 +223,8 @@ const Whims = (() => {
     get name() { return busy ? act.name : null; },
     get from() { return busy ? WHIMS[act.name].from : null; },
     get turn() { return busy ? WHIMS[act.name].turn : 0; },
+    get spin() { return spin; },
+    get turning() { return Boolean(turning()); },
     get napping() { return napUntil > 0; },
     get butterfly() { return butterfly; },
     get chasing() { return Boolean(chasing()); }

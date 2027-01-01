@@ -286,7 +286,7 @@
       area: { left: 0, right: width, top: Yard.top(), bottom: lowest(), scale }
     });
     let walk = ramp(B.walkFrom, pace), run = ramp(B.runFrom, pace);
-    const turning = doing('spin') && trickShare(0.1, 0.9) % 1 > 0;
+    const turning = (doing('spin') && trickShare(0.1, 0.9) % 1 > 0) || Whims.turning;
     const jumping = doing('hoop') && trickShare(0.15, 0.85) % 1 > 0;
     if (turning || jumping) walk = 1;
     if (jumping) run = 1;
@@ -1618,7 +1618,7 @@
     const bowlBehind = bowl.y < y.value;
     if (food && bowlBehind) drawBowl();
     drawHoop(false);
-    const spin = doing('spin') ? Math.PI * 2 * trickShare(0.1, 0.9) : 0;
+    const spin = doing('spin') ? Math.PI * 2 * trickShare(0.1, 0.9) : Whims.spin;
     Dog.draw(under, over, x.value, y.value, scale, yaw.value + spin, shown = currentPose(), time, still);
     ctx = over;
     drawHoop(true);

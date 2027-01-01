@@ -166,6 +166,7 @@ const Pet = (() => {
     say, start, preview, load, nameOf,
     snapshot: () => ({ ...pet }),
     get kind() { return kind(); },
+    get kindName() { return pet.kind; },
     get noun() { return capital(kind().noun); },
     get fur() { return look().fur; },
     get choosing() { return panel.open; }
