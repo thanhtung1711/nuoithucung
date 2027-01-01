@@ -5,7 +5,7 @@
   // Two layers with the pet in between: the place and what is behind the pet, and what is in front
   const under = canvas.getContext('2d'), over = document.getElementById('front').getContext('2d');
   let ctx = under; // the one to draw on now
-  const menu = document.getElementById('clips');
+  const groupMenu = document.getElementById('groups');
   const bar = document.getElementById('bar');
   const toolMenu = document.getElementById('tools');
   const trickMenu = document.getElementById('tricks');
@@ -13,6 +13,7 @@
   const toyMenu = document.getElementById('toys');
   const ageLabel = document.getElementById('age');
   const careMenu = document.getElementById('care');
+  const needs = document.getElementById('needs');
   const hint = document.getElementById('hint');
   let told = HINT;
   function tell(text) {
@@ -46,7 +47,6 @@
   for (const name in DOG_CLIPS) weight[name] = spring(name === 'stand' ? 1 : 0);
 
   let heading = FACE_VIEWER; // where the dog wants to face
-  let picked = null;         // clip chosen with the test buttons, null = free
   let chasing = false;
   let barkAt = -100;
   let cycle = 0, idle = 0, time = 0, last = 0, rest = 0, saveAt = 5;
@@ -101,7 +101,7 @@
     const distance = Math.hypot(dx, dy) / scale;
     const stop = after ? 2 : B.stopDistance;
     const start = after || play === 'return' ? stop : B.startDistance;
-    chasing = !picked && !STAYS.has(play) && !inBed && !(food && eaten) && !caught() && distance > (chasing ? stop : start);
+    chasing = !STAYS.has(play) && !inBed && !(food && eaten) && !caught() && distance > (chasing ? stop : start);
     near = distance;
     // Fast when far away, slowing down on the way in
     const top = play === 'game' ? CATCH.runSpeed : tugging ? 30 + distance : after ? BALL.chaseSpeed : B.maxSpeed;
@@ -237,7 +237,7 @@
       snoreAt = time + 3.2;
       Sound.play('snore');
     }
-    const sadNow = !play && !petted && !picked && Care.wants();
+    const sadNow = !play && !petted && Care.wants();
     pull(sad, (sadNow ? 1 : 0) - sad.value, 5, 1, dt);
     if (play === 'bed' && near < 4) inBed = true;
     if (inBed) { // settles in the middle of the cushion; its head sticks out to the right
@@ -251,10 +251,9 @@
     if (play !== 'walk') strolling.value = strolling.speed = 0;
     const pace = Math.hypot(x.speed / scale + strolling.value, y.speed / scale);
     const barking = time - barkAt < DOG_CLIPS.bark.duration;
-    if (picked === 'bark' && !barking) pick(null);
 
     // What to do
-    const free = !barking && !picked && !play && !petted && !toysOpen;
+    const free = !barking && !play && !petted && !toysOpen;
     idle = (pace > 8 && !Whims.name) || !free ? 0 : idle + dt;
     if (Whims.name && Math.hypot(pointer.x - leftAt.x, pointer.y - leftAt.y) > 60 * scale) Whims.stop(); // called away
     if (!Whims.name) leftAt = { x: pointer.x, y: pointer.y };
@@ -263,16 +262,11 @@
       area: { left: 0, right: width, top: Yard.top(), bottom: lowest(), scale }
     });
     let walk = ramp(B.walkFrom, pace), run = ramp(B.runFrom, pace);
-    if (picked) {
-      walk = picked === 'walk' || picked === 'run' ? 1 : 0;
-      run = picked === 'run' ? 1 : 0;
-    }
     const turning = doing('spin') && trickShare(0.1, 0.9) % 1 > 0;
     const jumping = doing('hoop') && trickShare(0.15, 0.85) % 1 > 0;
     if (turning || jumping) walk = 1;
     if (jumping) run = 1;
-    const still = picked && !walk ? picked
-      : inBed || (play === 'dizzy' && dizzyShare(0.3, 0.4) * (1 - dizzyShare(0.72, 0.8)) > 0.5) ? 'sleep'
+    const still = inBed || (play === 'dizzy' && dizzyShare(0.3, 0.4) * (1 - dizzyShare(0.72, 0.8)) > 0.5) ? 'sleep'
       : play === 'train' ? (trick && trick.good ? TRICKS[trick.name].from : 'sit')
       : bellyUp() ? 'sleep'
       : petted || play === 'breathe' || play === 'brush' || play === 'vet' || play === 'eat' && !food || (play === 'bath' && !shaking()) ? 'sit'
@@ -290,15 +284,12 @@
 
     // Step cycles follow the distance covered, so paws do not slide
     const stride = name => 2 * DOG_CLIPS[name].reach / DOG_CLIPS[name].duty;
-    const effort = picked && walk ? DOG_CLIPS[picked].speed : turning ? 70 : jumping ? 190 : pace;
+    const effort = turning ? 70 : jumping ? 190 : pace;
     const rate = effort / (stride('walk') + (stride('run') - stride('walk')) * run);
     cycle += dt * rate / (1 + (rate / B.maxCycles) ** 4) ** 0.25;
 
     // Facing
-    if (picked) {
-      heading = Math.atan2(pointer.x - x.value, (pointer.y + 25 * scale - y.value) * DEPTH + 1);
-      rest = 0;
-    } else if (play === 'walk') {
+    if (play === 'walk') {
       heading = way * (Math.PI / 2 - 0.25);
       if (Math.abs(strolling.value) > 14) heading = Math.atan2(x.speed + strolling.value * scale, y.speed * DEPTH);
       rest = 0;
@@ -333,7 +324,7 @@
     // Follow-through: head leads the turn, hips and tail trail behind it
     // At rest the head glances at the pointer instead
     const glance = wrap(Math.atan2(pointer.x - x.value, (pointer.y + 50 * scale - y.value) * DEPTH) - yaw.value);
-    const wanted = !picked && idle > 0.3 && !Whims.name && !Whims.napping
+    const wanted = idle > 0.3 && !Whims.name && !Whims.napping
       ? clamp(glance, -0.6, 0.6) * clamp(3 - Math.abs(glance), 0, 1) // ignores what is right behind
       : clamp(turn, -0.9, 0.9) * 0.55;
     pull(look, wanted - look.value, 9, 1, dt);
@@ -653,7 +644,7 @@
 
   function feelPetting(dt) {
     strokes = Math.max(0, strokes - B.petFade * dt);
-    petted = !picked && !play && strokes > (petted ? 15 : B.petFrom);
+    petted = !play && strokes > (petted ? 15 : B.petFrom);
     pull(happy, (petted ? 1 : 0) - happy.value, 8, 1, dt);
     if (petted) Care.add('fun', CARE.funPet * dt);
     if (petted && time > heartAt) {
@@ -709,7 +700,6 @@
   }
 
   function startBreathing() {
-    if (picked) pick(null);
     if (carried) dropBall();
     strokes = 0;
     setPlay('breathe');
@@ -787,6 +777,7 @@
   let chewAt = 0, scrubAt = 0, snoreAt = 0; // when each sound may play next
   let food = null;    // what is in the bowl; null while choosing
   let toysOpen = false;
+  let group = null;   // which of CARE_GROUPS is open
   let foam = [];      // soap bubbles, placed relative to the dog
   let drops = [];     // water flying off
   let shakeAt = -10;
@@ -797,13 +788,16 @@
     play = next;
     food = null;
     toysOpen = false;
+    const home = Object.keys(CARE_GROUPS).find(name => CARE_GROUPS[name].actions.includes(next));
+    if (home) group = home;                 // the button to stop it has to be there
+    else if (group !== 'care') group = null; // more care often follows
     foam = [];
     if (next !== 'bed') inBed = false;
     near = Infinity;
     Care.asleep = next === 'bed';
     document.getElementById('open-book').hidden = next === 'walk' || next === 'game'; // those do not pause
     calmButton.hidden = next === 'game'; // needs its score
-    breatheButton.hidden = next === 'walk' || next === 'game';
+    breatheButton.hidden = ['walk', 'game', 'bed'].includes(next); // it would cover the cushion on a phone
     if (next !== 'breathe') stopBreathing();
     tool = null;
     tell((CARE_ACTIONS[next] && CARE_ACTIONS[next].hint) || HINT);
@@ -815,9 +809,28 @@
     Care.save();
   }
 
+  // Opens a group, or closes it when it is open already and nothing in it is going on
+  function openGroup(name) {
+    const stays = CARE_GROUPS[name].actions.includes(play);
+    group = group === name && !stays ? null : name;
+    toysOpen = false;
+    showCare();
+    if (!carried) keepBallInside(); // not under the buttons
+  }
+
+  function closeGroup() {
+    if (!group && !toysOpen) return;
+    group = null;
+    toysOpen = false;
+    showCare();
+  }
+
   function showCare() {
+    careMenu.hidden = !group;
+    for (const b of groupMenu.children) b.setAttribute('aria-expanded', String(b.dataset.group === group));
     for (const b of careMenu.children) {
       const name = b.dataset.action;
+      b.hidden = !group || !CARE_GROUPS[group].actions.includes(name);
       b.setAttribute('aria-pressed', String(name === play || (name === 'toys' && toysOpen)));
       b.style.setProperty('--done', `${Math.round(100 * (name !== play ? 0 : name === 'brush' ? brushed : name === 'walk' ? Walk.share : name === 'game' ? 1 - Catch.left / CATCH.time : 0))}%`);
       if (name === 'home') b.replaceChildren(...faceOf(Care.facts.place === 'room' ? { icon: '🌳', label: 'Ra sân' } : CARE_ACTIONS.home));
@@ -836,12 +849,12 @@
   }
 
   function startCare(name) {
-    if (picked) pick(null);
     if (play === 'eat' && food) return; // let it finish
     if (name === 'toys') {
       const open = !toysOpen;
       if (caring()) setPlay(null);
       toysOpen = open;
+      group = 'play';
       return showCare();
     }
     if (name === 'home') {
@@ -871,6 +884,7 @@
     Care.facts.toy = name;
     Care.save();
     toysOpen = false;
+    group = null;
     ball.vh = 90 * scale; // a little hop shows where the new toy is
     tell(toy().hint || HINT);
     showCare();
@@ -1616,6 +1630,7 @@
     for (let i = 0; i < steps; i++) step(dt / steps);
     Care.pass();
     Care.show();
+    needs.hidden = group !== 'care' && !Care.wants();
     if (time > saveAt) {
       saveAt = time + 5;
       Care.save();
@@ -1632,28 +1647,11 @@
     else Sound.play(Pet.kind.voice);
   }
 
-  function pick(name) {
-    if (name && carried) dropBall();
-    if (name) setPlay(null);
-    picked = name;
-    idle = 0;
-    if (name === 'bark') bark();
-    for (const b of menu.children) b.setAttribute('aria-pressed', String(b.dataset.clip === (name || '')));
-  }
-
-  function addButton(clip, label) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.clip = clip;
-    b.textContent = label;
-    b.addEventListener('click', () => pick(clip || null));
-    menu.append(b);
-  }
-
   function point(e) {
     pointer.x = e.clientX;
     pointer.y = e.clientY;
   }
+  // room = how far beside it still counts, in dog units
   const onDog = e =>
     Math.abs(e.clientX - x.value) < 38 * big() &&
     e.clientY > y.value - (78 + 6 * grown.value) * big() && e.clientY < y.value + 10 * scale;
@@ -1690,9 +1688,9 @@
       canvas.style.cursor = onDog(e) && (STEPS[play] || play === 'bed') ? 'pointer' : 'default';
       return;
     }
-    if (!picked && !play) feelShaking(e, dx, moved);
+    if (!play) feelShaking(e, dx, moved);
     if (press) press.moved += moved;
-    if (onDog(e) && !picked && !play) stroke(e, Math.min(moved, 40) / scale);
+    if (onDog(e) && !play) stroke(e, Math.min(moved, 40) / scale);
     canvas.style.cursor = onBall(e) ? 'grab' : onDog(e) ? 'pointer' : 'default';
   });
   canvas.addEventListener('pointerdown', e => {
@@ -1701,8 +1699,10 @@
       if ((play === 'bed' && onDog(e)) || play === 'breathe') setPlay(null);
       aimed = true;
       point(e);
-    } else if (onBall(e)) {
-      if (picked) pick(null);
+      return;
+    }
+    closeGroup();
+    if (onBall(e)) {
       point(e);
       play = Care.facts.toy === 'rope' ? 'tug' : 'watch';
       tugging = false;
@@ -1724,7 +1724,7 @@
       const span = first ? Math.max(16, e.timeStamp - first.at) / 1000 : 1;
       throwBall(first ? (e.clientX - first.x) / span : 0, first ? (e.clientY - first.y) / span : 0);
       canvas.style.cursor = 'default';
-    } else if (press && press.moved < 10 && !picked) bark();
+    } else if (press && press.moved < 10) bark();
     press = null;
   });
   canvas.addEventListener('pointercancel', () => {
@@ -1736,8 +1736,14 @@
     waiting = false; // resizing wiped the picture
   });
 
-  addButton('', 'Tự do');
-  for (const name in DOG_CLIPS) if (DOG_CLIPS[name].label) addButton(name, DOG_CLIPS[name].label);
+  for (const name in CARE_GROUPS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.group = name;
+    b.textContent = `${CARE_GROUPS[name].icon} ${CARE_GROUPS[name].label}`;
+    b.addEventListener('click', () => openGroup(name));
+    groupMenu.append(b);
+  }
   for (const name in CARE_ACTIONS) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -1771,17 +1777,14 @@
     showMute();
   });
   showMute();
-  Care.build(document.getElementById('needs'));
+  Care.build(needs);
   window.addEventListener('pagehide', Care.save);
-  pick(null);
   const wasAsleep = Care.asleep;
   setPlay(wasAsleep ? 'bed' : null);
   Pet.start(() => {
     tell(told);
     breatheButton.title = Pet.say('Thở cùng {dog}');
     breatheButton.setAttribute('aria-label', breatheButton.title);
-    const cry = menu.querySelector('[data-clip=bark]');
-    if (cry) cry.textContent = Pet.kind.cry[0].toUpperCase() + Pet.kind.cry.slice(1);
   });
   if (!Dog.supported) {
     tell('Trình duyệt này chưa hỗ trợ WebGL 2 nên không hiện được con vật.');
@@ -1801,7 +1804,7 @@
     resize();
   }
   Sync.start({
-    busy: () => Boolean(picked || carried || (play && play !== 'bed')),
+    busy: () => Boolean(carried || (play && play !== 'bed')),
     refresh() { // another device's save has just been loaded
       ageShown = Care.age().index;
       showPlace();

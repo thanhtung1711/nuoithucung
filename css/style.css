@@ -74,6 +74,7 @@ header p { margin: 4px 56px 0 0; } /* room for the sound button */
   white-space: nowrap;
 }
 
+#needs[hidden] { display: none; }
 #needs { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
 .need { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .bar { width: 72px; height: 12px; border-radius: 6px; background: #fff; overflow: hidden; }
@@ -133,7 +134,7 @@ header p { margin: 4px 56px 0 0; } /* room for the sound button */
 
 nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 nav[hidden] { display: none; }
-.tools, #clips { margin-bottom: 10px; }
+.tools, #care { margin-bottom: 10px; }
 
 nav button {
   min-width: 44px;
@@ -148,12 +149,12 @@ nav button {
   cursor: pointer;
 }
 
-#care { display: grid; margin: 0 auto; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); width: min(960px, calc(100vw - 24px)); }
-#care button { min-width: 0; padding: 8px 2px; border-radius: 18px; font-size: 0.86rem; white-space: nowrap; }
+#care { flex-wrap: nowrap; }
+#care button { width: 112px; min-width: 0; padding: 8px 2px; border-radius: 18px; font-size: 0.86rem; white-space: nowrap; }
 #care [aria-pressed="true"] span { filter: drop-shadow(0 0 4px #fff); }
 #care span { display: block; font-size: 1.7rem; line-height: 1.2; }
 
-nav button[aria-pressed="true"] { background: linear-gradient(90deg, #c07a35 var(--done, 0%), #5c3d2e var(--done, 0%)); color: #fff; }
+nav button[aria-pressed="true"], #groups [aria-expanded="true"] { background: linear-gradient(90deg, #c07a35 var(--done, 0%), #5c3d2e var(--done, 0%)); color: #fff; }
 #bar .loved::after { content: " ❤️"; }
 /* The blue part grows as the step gets done. */
 #bar .tools button {
@@ -239,11 +240,6 @@ button:focus-visible, #pet-name:focus-visible, #sync-code:focus-visible, .choice
 #book p { margin: 12px 0; text-align: center; }
 #book .done { flex: none; width: 100%; min-height: 44px; border: 0; border-radius: 22px; background: #5c3d2e; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 
-/* Ten buttons no longer fit in one row: two even rows */
-@media (max-width: 915px) {
-  #care { grid-template-columns: repeat(5, 1fr); width: min(560px, calc(100vw - 24px)); }
-}
-
 /* Phones: a soft plate keeps the text readable over the room and the houses, beside the round buttons */
 @media (max-width: 480px), (max-height: 480px) {
   header {
@@ -271,12 +267,12 @@ button:focus-visible, #pet-name:focus-visible, #sync-code:focus-visible, .choice
   #book li { padding: 5px 2px; }
   #book li span { font-size: 1.6rem; }
   nav { gap: 6px; }
-  #clips button, #bar .tools button { padding: 0 10px; font-size: 0.9rem; }
+  #groups button, #bar .tools button { padding: 0 14px; font-size: 0.9rem; }
   #tools:not([hidden]), #toys:not([hidden]), #tricks:not([hidden]) { display: grid; grid-template-columns: repeat(3, 1fr); }
   #toys:not([hidden]) { grid-template-columns: repeat(4, 1fr); }
   #bar #tools button, #bar #toys button, #bar #tricks button { padding: 0 2px; font-size: 0.8rem; white-space: nowrap; }
   #care { gap: 5px; }
-  #care button { padding: 6px 0; font-size: 0.65rem; border-radius: 16px; }
+  #care button { width: 90px; padding: 6px 0; font-size: 0.78rem; border-radius: 16px; }
   #care span { font-size: 1.5rem; }
 }
 
@@ -285,10 +281,10 @@ button:focus-visible, #pet-name:focus-visible, #sync-code:focus-visible, .choice
   .need { gap: 3px; font-size: 0.8rem; }
   .bar { width: 20px; }
   nav { gap: 4px; }
-  #clips button { min-width: 40px; padding: 0 6px; font-size: 0.82rem; }
   #bar #tools button, #bar #toys button, #bar #tricks button { font-size: 0.7rem; }
   #bar #tricks button { font-size: 0.66rem; }
-  #care button { line-height: 1.15; white-space: normal; }
+  #care button { font-size: 0.7rem; line-height: 1.15; white-space: normal; }
+  #bar:has(.tools:not([hidden])) #groups { display: none; } /* back once the choice is made */
   #pet form { padding: 12px; }
   .choices { gap: 2px; font-size: 0.74rem; }
   .choices span { width: 40px; height: 40px; }
@@ -311,11 +307,10 @@ button:focus-visible, #pet-name:focus-visible, #sync-code:focus-visible, .choice
   #calm { top: 108px; }
   #breathe { top: 158px; }
   #bar { bottom: max(8px, env(safe-area-inset-bottom)); }
-  .tools, #clips { margin-bottom: 6px; }
-  #bar:has(.tools:not([hidden])) #clips { display: none; } /* back once the choice is made */
+  .tools, #care { margin-bottom: 6px; }
+  #bar:has(.tools:not([hidden])) #groups { display: none; } /* back once the choice is made */
   #bar .tools button { padding: 0 10px; font-size: 0.86rem; }
-  #care { grid-template-columns: repeat(10, 1fr); gap: 5px; width: min(960px, calc(100vw - 24px)); }
-  #care button { min-height: 48px; padding: 4px 0; border-radius: 14px; font-size: 0.65rem; line-height: 1.1; white-space: normal; }
+  #care button { min-height: 48px; padding: 4px 0; border-radius: 14px; font-size: 0.78rem; line-height: 1.1; }
   #care span { font-size: 1.3rem; line-height: 1.15; }
   /* The pet on the left, the choices on the right */
   #pet { width: min(720px, calc(100% - 24px)); }

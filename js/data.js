@@ -155,21 +155,21 @@ const DOG_POSES = {
 };
 
 // Moving clips: phase = when each paw lands (0..1), reach = half step length,
-// duty = share of the cycle a paw stays on the ground, speed = pace of the test button.
+// duty = share of the cycle a paw stays on the ground.
 const DOG_CLIPS = {
-  stand: { label: 'Đứng' },
+  stand: {},
   walk: {
-    label: 'Đi', speed: 48, reach: 8.5, duty: 0.6, lift: 5, bob: 0.7,
+    reach: 8.5, duty: 0.6, lift: 5, bob: 0.7,
     phase: { bl: 0, fl: 0.2, br: 0.5, fr: 0.7 }
   },
   run: {
-    label: 'Chạy', speed: 190, reach: 15, duty: 0.42, lift: 8, bob: 3.5,
+    reach: 15, duty: 0.42, lift: 8, bob: 3.5,
     phase: { fl: 0, fr: 0.1, bl: 0.5, br: 0.6 }
   },
-  sit: { label: 'Ngồi' },
-  sleep: {}, // no label = no button: the bedtime button covers it
+  sit: {},
+  sleep: {},
   // The two barks in the sound file are timed to the two mouth openings.
-  bark: { label: 'Sủa', duration: 1.1, sound: 'assets/audio/bark.wav' }
+  bark: { duration: 1.1, sound: 'assets/audio/bark.wav' }
 };
 
 // Places to stroke
@@ -288,6 +288,13 @@ const CARE_ACTIONS = {
   vet:  { icon: '🩺', label: 'Khám bệnh' },
   home: { icon: '🏠', label: 'Vào nhà' },
   bed:  { icon: '🌙', label: 'Đi ngủ', hint: '{dog} đang ngủ. Bấm vào {dog} để gọi dậy.' }
+};
+
+// The buttons at the bottom; each opens its own actions.
+const CARE_GROUPS = {
+  care: { icon: '🍖', label: 'Chăm sóc', actions: ['eat', 'bath', 'brush', 'vet'] },
+  play: { icon: '🎾', label: 'Chơi', actions: ['toys', 'walk', 'game', 'train'] },
+  rest: { icon: '🏠', label: 'Nghỉ', actions: ['home', 'bed'] }
 };
 
 // The bath, in this order. Each step has its own button.
