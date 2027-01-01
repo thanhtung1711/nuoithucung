@@ -4,6 +4,9 @@
   --surface: #fff;
   --muted: #e9e1da;
   --primary: #5c3d2e;
+  --on-primary: #fff;
+  --grown: #cdeaa9; /* fills the age */
+  --step: #a9dcf2; /* fills a step */
   --line: #ddd1c7;
   --radius: 10px;
   --radius-panel: 14px;
@@ -11,10 +14,23 @@
   --edge: 0 0 0 1px var(--line), 0 1px 3px rgba(70, 50, 40, 0.14);
 }
 
+/* While the pet sleeps: dim controls, so nothing glares in the dark. Panels stay light. */
+.night > button, .night header, .night #bar {
+  --text: #f3e6d8;
+  --surface: #4b3a34;
+  --muted: #6e5b52;
+  --primary: #d9bfa5;
+  --on-primary: #3b2a22;
+  --grown: #5d7a48;
+  --step: #3f7088;
+  --edge: 0 0 0 1px #6e5b52, 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.night #bar { color: var(--text); }
+
 * { box-sizing: border-box; }
 
 /* A gradient cannot fade, so the plain colour of a button is always its background-color. */
-button { transition: background-color 0.3s, box-shadow 0.3s, scale 0.12s; }
+button { transition: background-color 0.3s, color 0.3s, box-shadow 0.3s, scale 0.12s; }
 .choices span { transition: border-color 0.3s, scale 0.12s; }
 /* Sinks a little under the finger. Not a transform, which the nudge of the next step uses. */
 button:not(:disabled):active, .choices label:active span { scale: 0.95; }
@@ -35,6 +51,11 @@ dialog[open]::backdrop { animation: appear 0.25s ease-out; }
     --surface: #f5ebe1;
     --primary: #7a5442;
     --edge: 0 0 0 1px #c4b0a1, 0 2px 6px rgba(70, 50, 40, 0.22);
+  }
+  .night > button:not(:disabled):hover, .night :is(header, #bar) button:not(:disabled):hover {
+    --surface: #5f4b43;
+    --primary: #e6d0ba;
+    --edge: 0 0 0 1px #8d776b, 0 2px 6px rgba(0, 0, 0, 0.35);
   }
   #pet .tabs button:not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, 0.5); }
   .choices label:hover input:not(:checked) + span { border-color: var(--primary); }
@@ -108,7 +129,7 @@ header p { margin: 4px 56px 0 0; } /* room for the sound button */
 #age {
   padding: 4px 10px;
   border-radius: 7px;
-  background: linear-gradient(90deg, #cdeaa9 var(--done, 0%), var(--surface) var(--done, 0%));
+  background: linear-gradient(90deg, var(--grown) var(--done, 0%), transparent var(--done, 0%)) var(--surface);
   box-shadow: var(--edge);
   color: var(--text);
   font-size: 0.85rem;
@@ -197,12 +218,13 @@ nav button {
 #care button { width: 112px; min-width: 0; padding: 8px 2px; font-size: 0.86rem; white-space: nowrap; }
 #care [aria-pressed="true"] span { filter: drop-shadow(0 0 4px #fff); }
 #care span { display: block; font-size: 1.7rem; line-height: 1.2; }
+.night #care span { filter: drop-shadow(0 0 2px rgba(255, 240, 220, 0.75)); } /* or the dark pictures are lost */
 
-nav button[aria-pressed="true"], #groups [aria-expanded="true"] { background: linear-gradient(90deg, #c07a35 var(--done, 0%), transparent var(--done, 0%)) var(--primary); color: #fff; }
+nav button[aria-pressed="true"], #groups [aria-expanded="true"] { background: linear-gradient(90deg, #c07a35 var(--done, 0%), transparent var(--done, 0%)) var(--primary); color: var(--on-primary); }
 #bar .loved::after { content: " ❤️"; }
 /* The blue part grows as the step gets done. */
 #bar .tools button {
-  background: linear-gradient(90deg, #a9dcf2 var(--done, 0%), transparent var(--done, 0%)) var(--surface);
+  background: linear-gradient(90deg, var(--step) var(--done, 0%), transparent var(--done, 0%)) var(--surface);
   color: inherit;
 }
 #bar .tools button[aria-pressed="true"] { box-shadow: 0 0 0 3px #4aa8d8; }
