@@ -88,7 +88,7 @@
 
   // Runs after the ball, or chases the pointer from a distance and stops next to it.
   function move(dt) {
-    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && y.value > lowest() + 3 * scale) || (Whims.name && !Whims.chasing); // only makes room for the buttons
+    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && y.value > lowest() + 3 * scale) || (Whims.name && !Whims.chasing) || belly.value > 0.12; // only makes room for the buttons, or first gets up off its back
     const hunting = Whims.chasing;
     const after = ['chase', 'eat', 'bed', 'tug', 'game'].includes(play) || stays || hunting;
     if (play === 'walk') return stroll(dt);
@@ -643,7 +643,8 @@
   }
 
   function feelPetting(dt) {
-    strokes = Math.max(0, strokes - B.petFade * dt);
+    const left = !onDog({ clientX: pointer.x, clientY: pointer.y }, 25); // the hand is gone, not just at the edge
+    strokes = Math.max(0, strokes - B.petFade * (left ? 6 : 1) * dt);
     petted = !play && strokes > (petted ? 15 : B.petFrom);
     pull(happy, (petted ? 1 : 0) - happy.value, 8, 1, dt);
     if (petted) Care.add('fun', CARE.funPet * dt);
@@ -1652,9 +1653,9 @@
     pointer.y = e.clientY;
   }
   // room = how far beside it still counts, in dog units
-  const onDog = e =>
-    Math.abs(e.clientX - x.value) < 38 * big() &&
-    e.clientY > y.value - (78 + 6 * grown.value) * big() && e.clientY < y.value + 10 * scale;
+  const onDog = (e, room = 0) =>
+    Math.abs(e.clientX - x.value) < (38 + room) * big() &&
+    e.clientY > y.value - (78 + room + 6 * grown.value) * big() && e.clientY < y.value + (10 + room) * scale;
 
   const onBall = e => !carried && !caring() &&
     Math.hypot(e.clientX - ball.x, e.clientY - (ball.y - ball.h - BALL.radius * scale)) < Math.max(26, BALL.radius * 1.6 * scale);
