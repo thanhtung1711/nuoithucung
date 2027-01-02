@@ -1,5 +1,5 @@
 // What moves in the room and can be tapped: the lamp, the curtains, and the window with the sky and the rain.
-// Sizes are in dog units. view = { width, height, scale, h (where wall and floor meet), wide }
+// Sizes are in dog units. view = { width, height, scale, h (where wall and floor meet), windowX, lampX }
 const Room = (() => {
   let view = null;        // as it was drawn last
   let wish = null;        // the lamp as the player switched it, null = it looks after itself
@@ -7,8 +7,6 @@ const Room = (() => {
   let closed = false;
   let lamp = 0, curtain = 0; // the same, easing from 0 to 1
 
-  const windowX = () => view.width * (view.wide ? 0.62 : 0.27);
-  const lampX = () => view.width * 0.5;
   const byItself = asleep => Daylight.light.dark > 0.25 && !asleep;
   let sleeping = false;
   const lit = () => wish ?? byItself(sleeping);
@@ -26,9 +24,9 @@ const Room = (() => {
   // What is under this spot: 'lamp', 'curtain', 'window' or null
   function at(x, y) {
     if (!view) return null;
-    const { scale, h } = view, up = (h - y) / scale, side = Math.abs(x - windowX()) / scale;
+    const { scale, h } = view, up = (h - y) / scale, side = Math.abs(x - view.windowX) / scale;
     if (up > 20 && up < 98 && side < 50) return closed || side > 25 ? 'curtain' : 'window';
-    if (up > 38 && up < 84 && Math.abs(x - lampX()) < 24 * scale) return 'lamp';
+    if (up > 38 && up < 84 && Math.abs(x - view.lampX) < 24 * scale) return 'lamp';
     return null;
   }
 
@@ -70,7 +68,7 @@ const Room = (() => {
       g.fillRect(0, 0, width, height);
     }
     g.save();
-    g.translate(windowX(), h - 58 * scale);
+    g.translate(view.windowX, h - 58 * scale);
     g.scale(scale, scale);
     drawWindow(g, time);
     drawCurtains(g);
@@ -162,7 +160,7 @@ const Room = (() => {
     const strength = moon ? 0.2 * light.dark * moon.height * (1 - lamp) * (1 - curtain) * (1 - 0.8 * Rain.level) : 0;
     if (strength < 0.003) return;
     g.save();
-    g.translate(windowX(), h + 14 * scale);
+    g.translate(view.windowX, h + 14 * scale);
     g.scale(scale, scale);
     g.fillStyle = `rgba(205, 220, 255, ${strength})`;
     for (const [from, to] of [[-26, -2], [2, 26]]) {
@@ -177,7 +175,7 @@ const Room = (() => {
   }
 
   function drawLamp(g) {
-    const { width, scale, h } = view, x = lampX();
+    const { width, scale, h } = view, x = view.lampX;
     g.save();
     g.translate(x, h + 7 * scale);
     g.scale(scale, scale);
@@ -224,7 +222,8 @@ const Room = (() => {
   return {
     step, draw, at, touch, dress,
     get colors() { return colors; },
-    get windowX() { return view ? windowX() : 0; },
+    get windowX() { return view ? view.windowX : 0; },
+    get lampX() { return view ? view.lampX : 0; },
     get shade() { return shade(); },
     get warmth() { return lamp * Daylight.light.dark; } // how much the lamp colours the room
   };

@@ -8,6 +8,7 @@ const Yard = (() => {
   let place = 'yard';
   let presents = []; // icons of what stands on the shelf
   let dressed = '';  // the colours chosen for the room
+  let sitter = '';   // who is in the portrait
   let shownAt = 0;   // time of the last picture
   let clouds = [], stars = [];
 
@@ -146,7 +147,10 @@ const Yard = (() => {
   }
 
   // The header covers the top left corner, so things hang further right on wide screens
-  const wide = () => width > 700;
+  const wide = () => width > 700 && width > 520 * scale;
+  const bookcaseX = () => (wide() ? width * 0.85 : width - 47 * scale); // on narrow screens against the right edge
+  const windowX = () => (wide() ? Math.min(width * 0.68, bookcaseX() - 97 * scale) : width * 0.27);
+  const lampX = () => (wide() ? 24 : 19) * scale;
 
   function paintRoom(g, light) {
     const c = Room.colors[light], h = horizon(), roll = dice(3);
@@ -185,24 +189,145 @@ const Yard = (() => {
       g.ellipse(width * 0.45, h + (height - h) * 0.42, Math.min(150 * scale, width * 0.42) + grow * scale, (height - h) * 0.2 + grow * 0.5 * scale, 0, 0, Math.PI * 2);
       g.fill();
     }
-    drawShelf(g, c, width * (wide() ? 0.85 : 0.74), h);
+    drawBookcase(g, c, bookcaseX(), h);
+    // On narrow screens the sofa stands under the window, low enough to leave it free, with the table in front
+    const sofa = wide() ? lampX() + 80 * scale : windowX();
+    const table = sofa + (wide() ? 79 : 22) * scale;
+    drawSofa(g, c, sofa, h + 13 * scale, wide() ? 116 : 96, wide() ? 50 : 36);
+    drawTable(g, c, table, h + (wide() ? 15 : 24) * scale);
+    // The television gets what is free between them and the window or the bookcase
+    const from = wide() ? table + 16 * scale : sofa + 50 * scale, to = wide() ? windowX() - 48 * scale : bookcaseX() - 47 * scale;
+    const room = (to - from) / scale, tv = Math.min(114, room - (wide() ? 4 : 14));
+    // The portrait hangs beside it, or above it where there is no room
+    const beside = Math.min(46, room - tv - 12);
+    if (wide() && beside > 30) {
+      const gap = (room - tv - beside) / 3;
+      drawTelevision(g, c, from + (gap + tv / 2) * scale, h + 11 * scale, tv);
+      drawPortrait(g, c, light, to - (gap + beside / 2) * scale, h - 68 * scale, beside);
+    } else {
+      const top = h - (13 + tv * 0.56) * scale, free = (top - (width <= 480 ? 122 : 4)) / scale; // on phones the name is above
+      const tall = Math.min(50, Math.max(26, free - 7));
+      drawTelevision(g, c, (from + to) / 2, h + 11 * scale, tv);
+      drawPortrait(g, c, light, (from + to) / 2, top - (4 + tall / 2) * scale, tall / 1.2);
+    }
     drawCushion(g, c);
   }
 
-  function drawShelf(g, c, x, h) {
+  // Moves to a place on the floor and draws there in dog units
+  function standing(g, x, y, drawing) {
     g.save();
-    g.translate(x, h);
+    g.translate(x, y);
     g.scale(scale, scale);
-    g.textAlign = 'center';
-    g.textBaseline = 'alphabetic';
-    g.font = '17px system-ui, sans-serif';
-    for (const [row, y] of [[0, -62], [1, -30]]) {
-      g.fillStyle = c.shelf;
-      g.fillRect(-40, y, 80, 4);
-      g.fillStyle = '#000';
-      for (let i = 0; i < 3 && row * 3 + i < presents.length; i++) g.fillText(presents[row * 3 + i], (i - 1) * 25, y - 2);
-    }
+    drawing((left, top, w, t, r, fill) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.roundRect(left, top, w, t, r);
+      g.fill();
+    }, (cx, cy, rx, ry, fill) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+    });
     g.restore();
+  }
+
+  // The presents stand on the two upper boards, books fill the bottom
+  function drawBookcase(g, c, x, h) {
+    standing(g, x, h + 5 * scale, (box, oval) => {
+      oval(0, 0, 50, 5, c.shade);
+      box(-45, -95, 90, 95, 2, c.shelf);
+      box(-41, -91, 82, 87, 0, c.caseBack);
+      for (const y of [-67, -35]) box(-41, y, 82, 4, 0, c.shelf);
+      const roll = dice(8);
+      for (let left = -39, i = 0; left < 32; i++) {
+        const w = 4.5 + roll() * 3, tall = 17 + roll() * 8;
+        box(left, -4 - tall, w, tall, 0.8, c.books[i % c.books.length]);
+        box(left, -tall, w, 1.4, 0, c.shade);
+        left += w + 0.5;
+      }
+      g.textAlign = 'center';
+      g.textBaseline = 'alphabetic';
+      g.font = '17px system-ui, sans-serif';
+      g.fillStyle = '#000';
+      presents.forEach((icon, i) => g.fillText(icon, (i % 3 - 1) * 25, i < 3 ? -69 : -37));
+    });
+  }
+
+  // wide and tall in dog units
+  function drawSofa(g, c, x, y, wide, tall) {
+    const half = wide / 2, inner = half - 11, seat = tall * 0.46;
+    standing(g, x, y, (box, oval) => {
+      oval(0, 0, half + 4, 5, c.shade);
+      for (const side of [-1, 1]) box(side * (half - 9) - 2, -6, 4, 7, 1, c.lampFoot);
+      box(-half + 5, -tall, wide - 10, tall - 5, 9, c.sofaEdge);
+      for (const left of [-inner, 0.5]) box(left, -tall + 3, inner - 0.5, tall - seat, 6, c.sofa);
+      box(-inner, -seat, 2 * inner, seat - 4, 2, c.sofaEdge);
+      for (const left of [-inner, 0.5]) box(left, -seat - 2, inner - 0.5, 9, 3.5, c.sofaLight);
+      for (const left of [-half, half - 13]) {
+        box(left, -seat - 9, 13, seat + 5, 6, c.sofaEdge);
+        box(left + 1.5, -seat - 8, 10, seat + 2, 5, c.sofa);
+      }
+      const size = tall * 0.34;
+      g.translate(-inner + size * 0.8, -seat - 2 - size / 2);
+      g.rotate(-0.16);
+      box(-size / 2, -size / 2, size, size, 3.5, c.pillow);
+    });
+  }
+
+  // The pet as it was chosen, in a frame on the wall. x, y = the middle, wide in dog units
+  function drawPortrait(g, c, light, x, y, wide) {
+    const half = wide / 2, tall = wide * 1.2, edge = wide * 0.07;
+    standing(g, x, y, box => {
+      box(-half + 1, -tall / 2 + 2, wide, tall, 2, c.shade);
+      box(-half, -tall / 2, wide, tall, 1.5, c.frame);
+      box(-half + edge, -tall / 2 + edge, wide - 2 * edge, tall - 2 * edge, 0.5, c.board);
+      const w = wide - 4 * edge, t = tall - 4 * edge;
+      box(-w / 2, -t / 2, w, t, 0, c.glassLow);
+      g.beginPath();
+      g.rect(-w / 2, -t / 2, w, t);
+      g.clip();
+      const pose = Dog.poseAt('stand', 0), yaw = 0.4, [side, up] = Dog.mouthAt(pose, yaw), size = w / 66;
+      const tones = { from: [-0.45, 0.75, 0.6], ...EFFECTS.tones[light] };
+      Dog.draw(g, g, -side * 0.6 * size, t * 0.16 + up * size, size, yaw, pose, 0, true, null, tones, { x: 0, y: 0, z: scale }); // z = as sharp as the screen
+    });
+  }
+
+  // On a low cabinet, wide in dog units
+  function drawTelevision(g, c, x, y, wide) {
+    const half = wide / 2, tall = wide * 0.56;
+    standing(g, x, y, (box, oval) => {
+      oval(0, 0, half + 3, 4, c.shade);
+      for (const side of [-1, 1]) box(side * (half - 6) - 1.5, -5, 3, 6, 1, c.lampFoot);
+      box(-half, -20, wide, 16, 2, c.shelf);
+      for (const left of [-half + 2.5, 1]) box(left, -17.5, half - 3.5, 11, 1, c.caseBack);
+      for (const side of [-1, 1]) oval(side * 4, -12, 1, 1, c.shelf);
+      box(-wide * 0.16, -22, wide * 0.32, 2, 1, c.tv);
+      box(-1.5, -25, 3, 4, 0, c.tv);
+      box(-half + 2, -24 - tall, wide - 4, tall, 2.5, c.tv);
+      box(-half + 4, -22 - tall, wide - 8, tall - 4, 1, c.screen);
+      g.fillStyle = c.gleam; // the window in the dark glass
+      g.beginPath();
+      g.moveTo(half * 0.3, -22 - tall);
+      g.lineTo(half * 0.62, -22 - tall);
+      g.lineTo(half * 0.1, -26);
+      g.lineTo(-half * 0.22, -26);
+      g.fill();
+    });
+  }
+
+  // With a plant and a cup of tea
+  function drawTable(g, c, x, y) {
+    standing(g, x, y, (box, oval) => {
+      oval(0, 0, 14, 3.5, c.shade);
+      for (const side of [-1, 1]) box(side * 9 - 1.2, -20, 2.4, 20, 1, c.caseBack);
+      box(-14, -23, 28, 4, 2, c.shelf);
+      for (const [dx, dy] of [[-10, -36], [-6, -40], [-2, -36]]) oval(dx, dy, 2.6, 5, c.leaf);
+      box(-10, -33, 8, 10, 2, c.pillow);
+      oval(8.5, -26, 2.2, 2, c.cup);
+      oval(8.5, -26, 1.1, 1, c.shelf);
+      box(2, -28.5, 6.5, 5.5, 1.5, c.cup);
+    });
   }
 
   function resize(w, h, s, r) {
@@ -242,14 +367,15 @@ const Yard = (() => {
       Rain.drawGround(ctx, { width, height, scale, horizon: horizon() }, dry(), time);
       drawUmbrella(ctx);
     }
-    if (place === 'room') Room.draw(ctx, { width, height, scale, h: horizon(), wide: wide() }, time);
+    if (place === 'room') Room.draw(ctx, { width, height, scale, h: horizon(), windowX: windowX(), lampX: lampX() }, time);
   }
 
-  function show(newPlace, icons, chosen) {
+  function show(newPlace, icons, chosen, pet) {
     const colors = JSON.stringify(chosen);
-    if (newPlace === place && icons.join() === presents.join() && colors === dressed) return;
+    if (newPlace === place && icons.join() === presents.join() && colors === dressed && pet === sitter) return;
     if (colors !== dressed) Room.dress(chosen);
     dressed = colors;
+    sitter = pet;
     place = newPlace;
     presents = icons;
     pictures = {};

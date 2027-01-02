@@ -114,7 +114,7 @@
   const SPOTS_TO_BE = {
     window: () => ({ x: Room.windowX, y: Yard.top() }),
     rug: () => ({ x: width * 0.45, y: Math.min(lowest(), Yard.horizon() + (height - Yard.horizon()) * 0.42) }),
-    lamp: () => ({ x: width * 0.5 + 30 * scale, y: Yard.top() + 12 * scale }),
+    lamp: () => ({ x: Room.lampX + 38 * scale, y: Yard.top() + 12 * scale }),
     umbrella: () => Yard.bed()
   };
   const ownSpot = () => (Whims.spot && !play ? SPOTS_TO_BE[Whims.spot]() : null);
@@ -219,7 +219,7 @@
 
   // Indoors or outdoors, with a short fade
   let veil = 0;
-  const showPlace = () => Yard.show(Care.facts.place, Care.shelf().map(key => PRESENTS[key].icon), Care.room);
+  const showPlace = () => Yard.show(Care.facts.place, Care.shelf().map(key => PRESENTS[key].icon), Care.room, JSON.stringify({ ...Pet.snapshot(), name: '' }));
   document.addEventListener('roomchange', () => showPlace());
   function changePlace() {
     veil = 1;
@@ -1692,7 +1692,7 @@
     } else Yard.draw(ctx, light, time);
     setNight(light.dark > 0.3);
     const outside = play === 'walk' || Care.facts.place === 'yard';
-    lightNow = Effects.light(outside, 0.5 - x.value / width);
+    lightNow = Effects.light(outside, (Room.lampX - x.value) / width);
     const behind = ball.y < y.value, away = play === 'walk' || play === 'game';
     if (!carried && !away && behind) drawBall();
     const bowlBehind = bowl.y < y.value;
@@ -1934,6 +1934,8 @@
     tell(told);
     breatheButton.title = Pet.say('Thở cùng {dog}');
     breatheButton.setAttribute('aria-label', breatheButton.title);
+    showPlace(); // the portrait on the wall
+    waiting = false;
   });
   if (!Dog.supported) {
     tell('Trình duyệt này chưa hỗ trợ WebGL 2 nên không hiện được con vật.');
