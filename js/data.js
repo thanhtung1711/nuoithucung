@@ -88,15 +88,35 @@ const HATS = {
   bow:   { label: 'Nơ',    shape: 4, main: '#EC5F86', trim: '#C93F68', icon: '🎀' }
 };
 
+// The light outside by the clock: [hour, dark, glow of dawn or dusk], sliding from one line to the next
+const DAYLIGHT = [
+  [0, 1, 0],
+  [5, 1, 0], [5.4, 0.45, 1], [5.8, 0.05, 1], [6.5, 0, 0],
+  [16.8, 0, 0], [17.6, 0, 1], [18.3, 0.15, 1], [19, 1, 0.6], [19.3, 1, 0],
+  [24, 1, 0]
+];
+// When they rise and set. The moon waits until the sun is gone.
+const SUN_HOURS = [5.3, 18.6], MOON_HOURS = [18.7, 5.1];
+
 const YARD_COLORS = {
   star: '#FFF6D0',
   day: {
+    sun: '#FFD95A',
     sky: '#A9DBF3', skyLow: '#E4F5FB', hill: '#BEE3A2', bush: '#7DBB66',
     grass: '#A8D880', grassNear: '#8AC866', tuft: '#6FB04F',
     fence: '#FFFFFF', fenceShade: '#E3E8E6',
     flowers: ['#FFFFFF', '#FFD75E', '#F7A1B5', '#B9A2EC'], flowerHeart: '#F2A93B',
     wood: '#E9BE86', woodLine: '#D3A266', door: '#6B4630', roof: '#D8594C',
     cushion: '#8FC3E8', cushionEdge: '#6BA6D2', shade: 'rgba(50, 80, 30, 0.22)'
+  },
+  dusk: {
+    sun: '#FF9A5C',
+    sky: '#F0AFA6', skyLow: '#FFE3B3', hill: '#CFCB8C', bush: '#8F9E58',
+    grass: '#C2C878', grassNear: '#A0B560', tuft: '#82994A',
+    fence: '#FFEBDD', fenceShade: '#EACFC0',
+    flowers: ['#FFEBDD', '#FFC857', '#F58FA0', '#B793D6'], flowerHeart: '#E8963A',
+    wood: '#E3AE78', woodLine: '#CA935A', door: '#63402F', roof: '#CF5548',
+    cushion: '#94B2D6', cushionEdge: '#7396C0', shade: 'rgba(70, 60, 30, 0.24)'
   },
   night: {
     sky: '#28305E', skyLow: '#5A64A0', hill: '#4A6C6C', bush: '#355653',
@@ -115,6 +135,12 @@ const ROOM_COLORS = {
     floor: '#DDB07C', floorNear: '#CE9C66', plank: '#C08F5A',
     rug: '#F3A6A0', rugInner: '#FBD3CB', frame: '#B98655', glass: '#A9DBF3', glassLow: '#E4F5FB', curtain: '#8FC3B4',
     cushion: '#8FC3E8', cushionEdge: '#6BA6D2', basket: '#B98655', shade: 'rgba(90, 55, 25, 0.2)', shelf: '#B98655'
+  },
+  dusk: {
+    wall: '#F8D8BE', wallLow: '#F0C6A4', stripe: '#F4CFB2', board: '#FFF1E4',
+    floor: '#D6A06C', floorNear: '#C58D5A', plank: '#B47F4E',
+    rug: '#E99488', rugInner: '#F6C4B4', frame: '#AE7A4C', glass: '#F0AFA6', glassLow: '#FFE3B3', curtain: '#90B3A2',
+    cushion: '#94B2D6', cushionEdge: '#7396C0', basket: '#AE7A4C', shade: 'rgba(90, 50, 25, 0.22)', shelf: '#AE7A4C'
   },
   night: {
     wall: '#6B6286', wallLow: '#5C5478', stripe: '#665D81', board: '#8D86A6',

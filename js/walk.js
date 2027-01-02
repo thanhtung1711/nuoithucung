@@ -1,7 +1,9 @@
 // The walk: a street that slides past while the pet trots along and picks things up.
 // Distances are in dog units; draw() gets the screen size and scale from the game.
 const Walk = (() => {
-  const C = YARD_COLORS.day;
+  const { tint, light } = Daylight;
+  const { day, dusk, night } = YARD_COLORS;
+  const color = name => Daylight.between(day[name], dusk[name], night[name]);
   let trip = 0;       // how far the pet has walked
   let items = [];
   let count = 0;
@@ -28,7 +30,7 @@ const Walk = (() => {
   // Same "random" number for the same place in the street
   const dice = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5; return v - Math.floor(v); };
 
-  function draw(ctx, view) {
+  function draw(ctx, view, time) {
     const { width, height, scale, horizon } = view;
     const oval = (x, y, rx, ry, fill) => {
       ctx.fillStyle = fill;
@@ -43,32 +45,28 @@ const Walk = (() => {
         paint((n * gap + dice(n) * gap * 0.4 - shift) * scale, n);
       }
     };
-    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, C.sky);
-    sky.addColorStop(1, C.skyLow);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, horizon + 2);
+    Yard.drawSky(ctx, time);
     row(260, 0.06, (x, n) => {
       const y = horizon * (0.35 + 0.3 * dice(n + 40));
-      for (const [dx, r] of [[-14, 9], [0, 14], [15, 10]]) oval(x + dx * scale, y, r * scale, r * 0.8 * scale, 'rgba(255, 255, 255, 0.85)');
+      for (const [dx, r] of [[-14, 9], [0, 14], [15, 10]]) oval(x + dx * scale, y, r * scale, r * 0.8 * scale, `rgba(255, 255, 255, ${0.85 - 0.72 * light.dark})`);
     });
-    row(170, 0.2, (x, n) => oval(x, horizon + 12 * scale, 130 * scale, (40 + 24 * dice(n + 9)) * scale, C.hill));
+    row(170, 0.2, (x, n) => oval(x, horizon + 12 * scale, 130 * scale, (40 + 24 * dice(n + 9)) * scale, color('hill')));
     row(120, 0.55, (x, n) => (dice(n + 3) < 0.45 ? house(ctx, x, horizon, scale, n) : tree(ctx, x, horizon, scale, n, oval)));
-    ctx.fillStyle = C.grass;
+    ctx.fillStyle = color('grass');
     ctx.fillRect(0, horizon, width, height - horizon);
-    ctx.fillStyle = '#EAD7AE'; // the path
+    ctx.fillStyle = tint('#EAD7AE'); // the path
     ctx.fillRect(0, view.top - 12 * scale, width, view.bottom - view.top + 24 * scale);
-    ctx.fillStyle = '#D9C294';
+    ctx.fillStyle = tint('#D9C294');
     ctx.fillRect(0, view.top - 12 * scale, width, 3 * scale);
     row(70, 1, (x, n) => {
       const far = n % 2 === 0;
       const y = far ? view.top - 20 * scale : view.bottom + 26 * scale;
       for (let k = 0; k < 5; k++) {
         const a = k * 1.257;
-        oval(x + Math.cos(a) * 2.6 * scale, y + Math.sin(a) * 2.2 * scale, 2 * scale, 1.8 * scale, C.flowers[Math.abs(n) % C.flowers.length]);
+        oval(x + Math.cos(a) * 2.6 * scale, y + Math.sin(a) * 2.2 * scale, 2 * scale, 1.8 * scale, tint(day.flowers[Math.abs(n) % day.flowers.length]));
       }
-      oval(x, y, 1.7 * scale, 1.5 * scale, C.flowerHeart);
-      oval(x + 30 * scale, (view.top * (1 - dice(n)) + view.bottom * dice(n)), 5 * scale, 2 * scale, '#DCC79B'); // pebbles
+      oval(x, y, 1.7 * scale, 1.5 * scale, color('flowerHeart'));
+      oval(x + 30 * scale, (view.top * (1 - dice(n)) + view.bottom * dice(n)), 5 * scale, 2 * scale, tint('#DCC79B')); // pebbles
     });
   }
 
@@ -76,26 +74,26 @@ const Walk = (() => {
     ctx.save();
     ctx.translate(x, ground + 3 * scale);
     ctx.scale(scale, scale);
-    ctx.fillStyle = ['#F7E3C4', '#F9D2CC', '#D5E6F2'][Math.floor(dice(n + 5) * 3)];
+    ctx.fillStyle = tint(['#F7E3C4', '#F9D2CC', '#D5E6F2'][Math.floor(dice(n + 5) * 3)]);
     ctx.fillRect(-27, -40, 54, 40);
-    ctx.fillStyle = ['#D8594C', '#5E8FB8', '#8A6BB0'][Math.floor(dice(n + 6) * 3)];
+    ctx.fillStyle = tint(['#D8594C', '#5E8FB8', '#8A6BB0'][Math.floor(dice(n + 6) * 3)]);
     ctx.beginPath();
     ctx.moveTo(-33, -39);
     ctx.lineTo(0, -64);
     ctx.lineTo(33, -39);
     ctx.fill();
-    ctx.fillStyle = C.door;
+    ctx.fillStyle = color('door');
     ctx.fillRect(-7, -20, 14, 20);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = Daylight.between('#FFFFFF', '#FFF0C4', '#FFDF8A'); // lights on in the evening
     for (const wx of [-21, 11]) ctx.fillRect(wx, -30, 10, 10);
     ctx.restore();
   }
 
   function tree(ctx, x, ground, scale, n, oval) {
     const size = scale * (0.85 + 0.4 * dice(n + 7));
-    ctx.fillStyle = '#A87B50';
+    ctx.fillStyle = tint('#A87B50');
     ctx.fillRect(x - 3.5 * size, ground - 26 * size, 7 * size, 28 * size);
-    for (const [dx, dy, r] of [[-11, -34, 13], [11, -34, 13], [0, -46, 16]]) oval(x + dx * size, ground + dy * size, r * size, r * size, C.bush);
+    for (const [dx, dy, r] of [[-11, -34, 13], [11, -34, 13], [0, -46, 16]]) oval(x + dx * size, ground + dy * size, r * size, r * size, color('bush'));
   }
 
   // front = items nearer to the viewer than the pet, otherwise the ones behind it

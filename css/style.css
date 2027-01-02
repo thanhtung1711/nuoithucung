@@ -14,7 +14,7 @@
   --edge: 0 0 0 1px var(--line), 0 1px 3px rgba(70, 50, 40, 0.14);
 }
 
-/* While the pet sleeps: dim controls, so nothing glares in the dark. Panels stay light. */
+/* While it is dark outside: dim controls, so nothing glares. Panels stay light. */
 .night > button, .night header, .night #bar {
   --text: #f3e6d8;
   --surface: #4b3a34;

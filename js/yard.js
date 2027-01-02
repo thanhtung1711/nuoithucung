@@ -1,9 +1,9 @@
 // The garden behind the dog, and the room indoors. Everything that stands still is painted once per
-// screen size, by day and by night; only the clouds and stars are drawn each frame.
+// screen size and light (day, dusk, night); the sky behind it is drawn each frame.
 const Yard = (() => {
   const C = YARD_COLORS;
   let width = 0, height = 0, scale = 1, ratio = 1;
-  let day = null, night = null;
+  let pictures = {}; // by light
   let place = 'yard';
   let presents = []; // icons of what stands on the shelf
   let clouds = [], stars = [];
@@ -18,17 +18,17 @@ const Yard = (() => {
   const top = () => horizon() + 24 * scale;
   const bed = () => ({ x: width - 66 * scale, y: horizon() + 44 * scale });
 
-  function paint(dark) {
+  function paint(light) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     const g = canvas.getContext('2d');
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (place === 'room') {
-      paintRoom(g, dark);
+      paintRoom(g, light);
       return canvas;
     }
-    const c = dark ? C.night : C.day, h = horizon(), roll = dice(11);
+    const c = C[light], h = horizon(), roll = dice(11);
     const oval = (x, y, rx, ry, fill) => {
       g.fillStyle = fill;
       g.beginPath();
@@ -48,8 +48,6 @@ const Yard = (() => {
       return b;
     };
 
-    g.fillStyle = blend(0, h, c.sky, c.skyLow);
-    g.fillRect(0, 0, width, h + 2);
     // Hills
     for (let i = 0; i <= Math.ceil(width / (170 * scale)); i++) {
       oval(i * 170 * scale, h + 14 * scale, (120 + roll() * 40) * scale, (38 + roll() * 22) * scale, c.hill);
@@ -144,8 +142,8 @@ const Yard = (() => {
     g.restore();
   }
 
-  function paintRoom(g, dark) {
-    const c = dark ? ROOM_COLORS.night : ROOM_COLORS.day, h = horizon(), roll = dice(3);
+  function paintRoom(g, light) {
+    const c = ROOM_COLORS[light], h = horizon(), roll = dice(3);
     const fade = (y0, y1, from, to) => {
       const b = g.createLinearGradient(0, y0, 0, y1);
       b.addColorStop(0, from);
@@ -183,12 +181,12 @@ const Yard = (() => {
     }
     // The header covers the top left corner, so things hang further right on wide screens
     const wide = width > 700;
-    drawWindow(g, c, width * (wide ? 0.62 : 0.27), h, dark);
+    drawWindow(g, c, width * (wide ? 0.62 : 0.27), h, light);
     drawShelf(g, c, width * (wide ? 0.85 : 0.74), h);
     drawCushion(g, c);
   }
 
-  function drawWindow(g, c, x, h, dark) {
+  function drawWindow(g, c, x, h, light) {
     g.save();
     g.translate(x, h - 58 * scale);
     g.scale(scale, scale);
@@ -199,7 +197,7 @@ const Yard = (() => {
     sky.addColorStop(1, c.glassLow);
     g.fillStyle = sky;
     g.fillRect(-32, -28, 64, 56);
-    g.fillStyle = dark ? C.star : '#FFE27A';
+    g.fillStyle = { day: '#FFE27A', dusk: '#FF9A5C', night: C.star }[light];
     g.beginPath();
     g.arc(16, -13, 7, 0, Math.PI * 2);
     g.fill();
@@ -238,7 +236,7 @@ const Yard = (() => {
   function resize(w, h, s, r) {
     if (w === width && h === height && s === scale && r === ratio) return;
     [width, height, scale, ratio] = [w, h, s, r];
-    day = night = null;
+    pictures = {};
     const roll = dice(5);
     clouds = [0, 1, 2].map(i => ({
       x: (i + roll() * 0.7) / 3, y: 0.28 + roll() * 0.4, size: 0.7 + roll() * 0.5, speed: 3 + roll() * 3
@@ -246,42 +244,68 @@ const Yard = (() => {
     stars = Array.from({ length: 40 }, () => ({ x: roll(), y: roll() * 0.8, size: 0.7 + roll(), beat: roll() * 6 }));
   }
 
-  function draw(ctx, dark, time) {
+  // dark and glow as in Daylight
+  function draw(ctx, { dark, glow }, time) {
     if (!width || !height) return;
-    if (dark < 0.99) {
-      day = day || paint(false);
-      ctx.drawImage(day, 0, 0, width, height);
-    }
-    if (dark > 0.01) {
-      night = night || paint(true);
-      ctx.globalAlpha = Math.min(1, dark);
-      ctx.drawImage(night, 0, 0, width, height);
-      if (place === 'yard') drawMoon(ctx, dark, time);
+    const layer = (light, alpha) => {
+      if (alpha < 0.01) return;
+      pictures[light] ||= paint(light);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(pictures[light], 0, 0, width, height);
       ctx.globalAlpha = 1;
+    };
+    if (place === 'yard') {
+      drawSky(ctx, time);
+      drawClouds(ctx, dark, time);
     }
-    if (place === 'yard') drawClouds(ctx, dark, time);
+    if (dark < 1) { // otherwise the night hides them
+      if (glow < 1) layer('day', 1);
+      layer('dusk', glow);
+    }
+    layer('night', dark);
   }
 
   function show(newPlace, icons) {
     if (newPlace === place && icons.join() === presents.join()) return;
     place = newPlace;
     presents = icons;
-    day = night = null;
+    pictures = {};
   }
 
-  function drawMoon(ctx, dark, time) {
-    const h = horizon() - 40 * scale;
-    ctx.fillStyle = C.star;
-    for (const s of stars) {
-      ctx.globalAlpha = Math.min(1, dark) * (0.55 + 0.45 * Math.sin(time * 1.5 + s.beat));
+  // Everything behind the hills except the clouds; the street of the walk has the same sky
+  function drawSky(ctx, time) {
+    const { day, dusk, night } = C, { between, light, sun, moon } = Daylight, h = horizon();
+    const color = name => between(day[name], dusk[name], night[name]);
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, color('sky'));
+    sky.addColorStop(1, color('skyLow'));
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, h + 2);
+    if (light.dark > 0.01) {
+      ctx.fillStyle = C.star;
+      for (const s of stars) {
+        ctx.globalAlpha = light.dark * (0.55 + 0.45 * Math.sin(time * 1.5 + s.beat));
+        ctx.beginPath();
+        ctx.arc(s.x * width, s.y * (h - 40 * scale), s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (sun) drawBody(ctx, sun, between(day.sun, dusk.sun, dusk.sun), 16);
+    if (moon) drawBody(ctx, moon, C.star, 15);
+    ctx.globalAlpha = 1;
+  }
+
+  // Rises on the left and sets beside the kennel
+  function drawBody(ctx, { across, height: up }, fill, size) {
+    const h = horizon(), low = h + 30 * scale;
+    const high = h * (width <= 480 || height <= 480 ? 0.68 : 0.42); // on phones the texts cover the top of the sky
+    ctx.fillStyle = fill;
+    for (const [r, strength] of [[1.9, 0.14], [1.45, 0.22], [1, 1]]) {
+      ctx.globalAlpha = strength;
       ctx.beginPath();
-      ctx.arc(s.x * width, s.y * h, s.size, 0, Math.PI * 2);
+      ctx.arc(width * (0.14 + 0.58 * across), low + (high - low) * up, size * r * scale, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = Math.min(1, dark);
-    ctx.beginPath();
-    ctx.arc(width * 0.45, h * 0.78, 15 * scale, 0, Math.PI * 2);
-    ctx.fill();
   }
 
   function drawClouds(ctx, dark, time) {
@@ -301,5 +325,5 @@ const Yard = (() => {
     ctx.globalAlpha = 1;
   }
 
-  return { resize, draw, show, top, bed, horizon };
+  return { resize, draw, drawSky, show, top, bed, horizon };
 })();

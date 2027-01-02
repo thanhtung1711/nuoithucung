@@ -271,7 +271,7 @@
     }
     train();
     growUp(dt);
-    pull(night, (inBed ? 1 : 0) - night.value, 4, 1, dt);
+    pull(hush, (inBed ? 1 : 0) - hush.value, 4, 1, dt);
     if (play !== 'walk') strolling.value = strolling.speed = 0;
     const pace = Math.hypot(x.speed / scale + strolling.value, y.speed / scale);
     const barking = time - barkAt < DOG_CLIPS.bark.duration;
@@ -811,7 +811,7 @@
   let drops = [];     // water flying off
   let shakeAt = -10;
   let inBed = false;  // reached the cushion
-  const sad = spring(0), night = spring(0);
+  const sad = spring(0), hush = spring(0); // hush = the view gets dimmer while the pet sleeps
 
   function setPlay(next) {
     play = next;
@@ -1603,16 +1603,25 @@
     return p;
   }
 
+  // Dims the buttons, and the bar of the phone above the installed game
+  function setNight(on) {
+    if (document.body.classList.contains('night') === on) return;
+    document.body.classList.toggle('night', on);
+    document.querySelector('meta[name="theme-color"]').content = on ? YARD_COLORS.night.sky : YARD_COLORS.day.sky;
+  }
+
   // still = the picture stays like this for a while, without the pet's own layer
   function render(still = false) {
+    Daylight.update();
+    const { light } = Daylight;
     ctx = under;
     over.clearRect(0, 0, width, height);
     const view = { width, height, scale, horizon: Yard.horizon(), top: Yard.top(), bottom: lowest() };
     if (play === 'walk') {
-      Walk.draw(ctx, view);
+      Walk.draw(ctx, view, time);
       Walk.drawItems(ctx, view, { x: x.value, y: y.value }, false, time, emoji);
-    } else Yard.draw(ctx, night.value, time);
-    document.body.classList.toggle('night', night.value > 0.5);
+    } else Yard.draw(ctx, light, time);
+    setNight(light.dark > 0.3);
     const behind = ball.y < y.value, away = play === 'walk' || play === 'game';
     if (!carried && !away && behind) drawBall();
     const bowlBehind = bowl.y < y.value;
@@ -1633,8 +1642,9 @@
     if (!away) Whims.draw(ctx, scale, emoji);
     drawHearts();
     drawWish();
-    if (night.value > 0.01) {
-      ctx.fillStyle = `rgba(30, 35, 90, ${0.22 * night.value})`;
+    const dim = 0.05 * light.dark + (0.16 + 0.07 * light.dark) * hush.value;
+    if (dim > 0.003) {
+      ctx.fillStyle = `rgba(30, 35, 90, ${dim})`;
       ctx.fillRect(0, 0, width, height);
     }
     if (veil > 0) {
@@ -1831,7 +1841,7 @@
   y.value = goal().y;
   if (wasAsleep) { // still where it fell asleep
     inBed = true;
-    night.value = weight.sleep.value = 1;
+    hush.value = weight.sleep.value = 1;
     weight.stand.value = 0;
     resize();
   }
