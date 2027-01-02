@@ -162,7 +162,8 @@ header p { margin: 4px 56px 0 0; } /* room for the sound button */
 #calm { top: 126px; transition: opacity 0.4s, background-color 0.3s, box-shadow 0.3s, scale 0.12s; }
 #breathe { top: 182px; }
 #open-book[hidden], #calm[hidden], #breathe[hidden] { display: none; }
-.calm header, .calm #bar, .calm #mute, .calm #open-book, .calm #breathe { display: none; }
+.calm header, .calm #bar, .calm #mute, .calm #open-book, .calm #breathe, .calm #tuck-side { display: none; }
+#tuck-info, #tuck-side { display: none; } /* only on phones */
 .calm #calm { opacity: 0.35; }
 .calm #calm:focus-visible { opacity: 1; }
 @media (hover: hover) { .calm #calm:hover { opacity: 1; } } /* a tap would leave it hovered */
@@ -353,6 +354,50 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
   #needs { gap: 6px 10px; }
   .need { gap: 4px; font-size: 0.9rem; }
   .bar { width: 30px; }
+
+  /* Both sides slide out of the way and leave a handle at the edge (tuck.js) */
+  header { padding-right: 38px; pointer-events: auto; touch-action: none; transition: color 0.8s, background 0.8s, translate 0.35s ease-out; }
+  header > * { transition: visibility 0.35s; }
+  #mute, #open-book, #calm, #breathe, #tuck-side {
+    touch-action: none;
+    transition: translate 0.35s ease-out, visibility 0.35s, opacity 0.4s, background-color 0.3s, box-shadow 0.3s, scale 0.12s;
+  }
+  #tuck-info, #tuck-side {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 32px;
+    height: 100%;
+    padding: 0 0 3px;
+    border: 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    background: none;
+    color: inherit;
+    font: 700 1.5rem/1 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  #tuck-side {
+    position: fixed;
+    top: 238px;
+    right: 16px;
+    width: 48px;
+    height: 36px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--edge);
+    color: var(--text);
+  }
+  #breathe[hidden] ~ #tuck-side { top: 182px; }
+  #calm[hidden] ~ #tuck-side { top: 70px; }
+  .tuck-info:not(.scoring) header { translate: calc(24px - 100%); }
+  .tuck-info:not(.scoring) header > :not(#tuck-info) { visibility: hidden; }
+  .scoring #tuck-info { visibility: hidden; }
+  .tuck-side:not(.calm) :is(#mute, #open-book, #calm, #breathe) { translate: 80px; visibility: hidden; }
+  .tuck-side #tuck-side { translate: 32px; padding-right: 14px; }
+}
+@media (max-width: 480px) and (prefers-reduced-motion: reduce), (max-height: 480px) and (prefers-reduced-motion: reduce) {
+  header, #mute, #open-book, #calm, #breathe, #tuck-side { transition-property: none; }
 }
 
 @media (max-width: 480px) {
@@ -401,6 +446,9 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
   #open-book { top: 58px; }
   #calm { top: 108px; }
   #breathe { top: 158px; }
+  #tuck-side { top: 206px; width: 44px; height: 34px; }
+  #breathe[hidden] ~ #tuck-side { top: 158px; }
+  #calm[hidden] ~ #tuck-side { top: 58px; }
   #bar { bottom: max(8px, env(safe-area-inset-bottom)); }
   .tools, #care { margin-bottom: 6px; }
   #bar:has(.tools:not([hidden])) #groups { display: none; } /* back once the choice is made */

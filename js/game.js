@@ -853,6 +853,7 @@
     document.getElementById('open-book').hidden = next === 'walk' || next === 'game'; // those do not pause
     document.getElementById('open-help').hidden = next === 'walk' || next === 'game';
     calmButton.hidden = next === 'game'; // needs its score
+    document.body.classList.toggle('scoring', next === 'game'); // so do the texts on a phone
     breatheButton.hidden = ['walk', 'game', 'bed'].includes(next); // it would cover the cushion on a phone
     if (next !== 'breathe') stopBreathing();
     tool = null;
