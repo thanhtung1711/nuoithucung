@@ -191,6 +191,9 @@ const FIRST_HINTS = {
 const FIRST_HINT_TIME = 25; // seconds
 
 // Indoors, until something in the room has been tapped once
+// The door between the yard and the room, in ms: wait = how long it stays closed
+const DOOR = { close: 550, wait: 200, open: 800 };
+
 const ROOM_HINT = 'Thử bấm vào đèn, rèm hoặc cửa kính xem.';
 
 // The page behind the ? button

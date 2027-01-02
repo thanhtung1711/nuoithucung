@@ -910,7 +910,7 @@
   }
 
   function startCare(name) {
-    if (play === 'eat' && food) return; // let it finish
+    if (Door.moving || (play === 'eat' && food)) return; // let it finish
     if (name === 'toys') {
       const open = !toysOpen;
       if (caring()) setPlay(null);
@@ -920,14 +920,17 @@
     }
     if (name === 'decor') return Decor.open();
     if (name === 'home') {
-      Care.facts.place = Care.facts.place === 'room' ? 'yard' : 'room';
-      changePlace();
-      setPlay(null);
-      if (Care.facts.place === 'room' && !learned.has('room')) {
-        tell(ROOM_HINT);
-        setTimeout(() => { if (told === ROOM_HINT) tell(idleHint()); }, 12000);
-      }
-      return;
+      const place = Care.facts.place === 'room' ? 'yard' : 'room';
+      return Door.pass(() => {
+        Care.facts.place = place;
+        changePlace();
+        veil = 0; // the door hides the change
+        setPlay(null);
+        if (place === 'room' && !learned.has('room')) {
+          tell(ROOM_HINT);
+          setTimeout(() => { if (told === ROOM_HINT) tell(idleHint()); }, 12000);
+        }
+      });
     }
     if (play === 'walk') changePlace(); // goes home
     if (running() === name) return setPlay(null);   // same button again = stop

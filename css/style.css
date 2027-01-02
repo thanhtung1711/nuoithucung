@@ -83,6 +83,62 @@ body {
 .layer, .pet-layer { position: absolute; top: 0; left: 0; pointer-events: none; }
 .layer { width: 100%; height: 100%; }
 
+/* Two halves that swing away from the player (door.js). Light by day and dark by night, like the texts over it need. */
+#door {
+  --wood: #e6c79c;
+  --wood-light: #f0d8b4;
+  --wood-dark: #c39a68;
+  --knob: #a8743c;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  background: rgba(50, 32, 28, 0);
+  pointer-events: none;
+  transition: background-color var(--open) ease-out, visibility 0s var(--open);
+}
+.night #door { --wood: #5b4650; --wood-light: #6a535d; --wood-dark: #3e2f3a; --knob: #b8935f; }
+#door.shut { visibility: visible; background: rgba(50, 32, 28, 0.55); pointer-events: auto; transition: background-color var(--close) ease-in; }
+#door div {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  background: var(--wood);
+  box-shadow: inset 0 0 0 3px var(--wood-dark);
+  transform: perspective(1400px) rotateY(90deg);
+  transform-origin: left;
+  transition: transform var(--open) cubic-bezier(0.45, 0, 0.3, 1);
+}
+#door div + div { left: 50%; transform: perspective(1400px) rotateY(-90deg); transform-origin: right; }
+#door.shut div { transform: perspective(1400px) rotateY(0deg); transition: transform var(--close) cubic-bezier(0.5, 0, 0.6, 1); }
+/* Two panels, and a knob by the gap */
+#door div::before {
+  content: '';
+  position: absolute;
+  inset: 9% 14%;
+  background: linear-gradient(transparent 46%, var(--wood-dark) 46% calc(46% + 3px), var(--wood) calc(46% + 3px) calc(54% - 3px), var(--wood-dark) calc(54% - 3px) 54%, transparent 54%) var(--wood-light);
+  box-shadow: 0 0 0 3px var(--wood-dark);
+}
+#door div::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 4%;
+  width: clamp(14px, 2.4vmax, 24px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: inset 2px 2px 3px rgba(255, 240, 210, 0.5), 0 2px 4px rgba(50, 30, 20, 0.4);
+}
+#door div + div::after { right: auto; left: 4%; }
+@media (prefers-reduced-motion: reduce) {
+  #door div, #door div + div, #door.shut div { transform: none; transition: none; }
+  #door { opacity: 0; transition: opacity var(--open), visibility 0s var(--open); }
+  #door.shut { opacity: 1; transition: opacity var(--close); }
+}
+
 #fps {
   position: fixed;
   left: 50%;

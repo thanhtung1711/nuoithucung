@@ -125,6 +125,10 @@ const Sound = (() => {
     click() {
       puff(0, 0.025, 0.3, 2400, 2);
     },
+    thud() { // a door falling shut, softly
+      voice(0, 0.16, [[0, 120], [0.16, 60]], 'sine', 0.4, 400);
+      puff(0, 0.07, 0.25, 420, 1);
+    },
     drop() { // on the window
       puff(0, 0.035, 0.03 + Math.random() * 0.05, 1800 + Math.random() * 2600, 4);
     },
