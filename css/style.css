@@ -552,6 +552,18 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
   .choices span { width: 40px; height: 40px; }
 }
 
+/* Lower still: the buttons on the right move together, to end above the row of choices */
+@media (max-height: 350px) and (min-width: 481px) {
+  #mute, #open-book, #calm, #breathe { height: 37px; }
+  #mute { top: 6px; }
+  #open-book { top: 47px; }
+  #calm { top: 88px; }
+  #breathe { top: 129px; }
+  #tuck-side { top: 170px; height: 28px; }
+  #breathe[hidden] ~ #tuck-side { top: 129px; }
+  #calm[hidden] ~ #tuck-side { top: 47px; }
+}
+
 @media (max-height: 480px) and (min-width: 481px) and (max-width: 640px) {
   .tools { gap: 4px; }
   #bar .tools button { padding: 0 5px; font-size: 0.74rem; }

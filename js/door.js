@@ -8,10 +8,8 @@ const Door = (() => {
     if (moving) return;
     moving = true;
     door.classList.add('shut');
-    setTimeout(() => {
-      Sound.play('thud');
-      change();
-    }, DOOR.close);
+    setTimeout(() => Sound.play('thud'), DOOR.close);
+    setTimeout(change, DOOR.close + DOOR.wait / 2); // not sooner: a slow picture may leave a gap until then
     setTimeout(() => {
       Sound.play('click');
       door.classList.remove('shut');
