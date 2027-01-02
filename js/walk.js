@@ -7,11 +7,15 @@ const Walk = (() => {
   let trip = 0;       // how far the pet has walked
   let items = [];
   let count = 0;
+  let beach = false;  // along the sea instead of the street
 
-  function start() {
+  const finds = () => (beach ? WALK.beachFinds : WALK.finds);
+
+  function start(toBeach) {
+    beach = toBeach;
     trip = count = 0;
     items = [];
-    const kinds = Object.keys(WALK.finds);
+    const kinds = Object.keys(finds());
     for (let at = 320; at < WALK.length - 200; at += 170 + Math.random() * 150) {
       items.push({ at, lane: Math.random(), kind: kinds[Math.floor(Math.random() * kinds.length)], taken: 0 });
     }
@@ -50,6 +54,11 @@ const Walk = (() => {
       const y = horizon * (0.35 + 0.3 * dice(n + 40));
       for (const [dx, r] of [[-14, 9], [0, 14], [15, 10]]) oval(x + dx * scale, y, r * scale, r * 0.8 * scale, Rain.cloud(0.85 - 0.72 * light.dark));
     });
+    if (beach) {
+      Beach.draw(ctx, view, time, { trip, row, oval, dice });
+      if (typeof Rain !== 'undefined') Rain.drawGround(ctx, view, null, time);
+      return;
+    }
     row(170, 0.2, (x, n) => oval(x, horizon + 12 * scale, 130 * scale, (40 + 24 * dice(n + 9)) * scale, color('hill')));
     row(120, 0.55, (x, n) => (dice(n + 3) < 0.45 ? house(ctx, x, horizon, scale, n) : tree(ctx, x, horizon, scale, n, oval)));
     ctx.fillStyle = color('grass');
@@ -106,7 +115,7 @@ const Walk = (() => {
       const age = item.taken ? time - item.taken : 0;
       if (age > 0.6) continue;
       ctx.globalAlpha = 1 - age / 0.6;
-      const icon = item.kind === 'gift' ? '🎁' : WALK.finds[item.kind].icon;
+      const icon = item.kind === 'gift' ? '🎁' : finds()[item.kind].icon;
       const float = item.kind === 'butterfly' ? 14 + 5 * Math.sin(time * 5 + item.at) : 0;
       emoji(icon, x, y - (10 + float + 60 * age) * view.scale, item.kind === 'gift' ? 34 : 20);
       ctx.globalAlpha = 1;
@@ -115,6 +124,8 @@ const Walk = (() => {
 
   return {
     start, step, draw, drawItems,
+    get beach() { return beach; },
+    get finds() { return finds(); },
     get trip() { return trip; },
     get count() { return count; },
     get share() { return trip / WALK.length; }

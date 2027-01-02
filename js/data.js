@@ -202,7 +202,7 @@ const HELP = [
   ] },
   { title: 'Nút phía dưới', items: [
     ['🍖', 'Chăm sóc: cho ăn, tắm, chải lông, khám bệnh.'],
-    ['🎾', 'Chơi: đổi đồ chơi, đi dạo, hứng xương, dạy trò.'],
+    ['🎾', 'Chơi: đổi đồ chơi, đi dạo phố hoặc ra biển, hứng xương, dạy trò.'],
     ['🏠', 'Nghỉ: vào nhà hoặc ra sân, đi ngủ. Trời sáng tối theo giờ thật.']
   ] },
   { title: 'Trong nhà', items: [
@@ -394,6 +394,7 @@ const CARE_ACTIONS = {
   brush: { icon: '✨', label: 'Chải lông', hint: 'Chải chậm rãi khắp người {dog} cho mượt lông.' },
   toys: { icon: '🎾', label: 'Đồ chơi' },
   walk: { icon: '🐾', label: 'Đi dạo', hint: 'Trỏ bên phải {dog} để đi tới, bên trái để quay lại, lên xuống để nhặt đồ.' },
+  beach: { icon: '🏖️', label: 'Ra biển' },
   game: { icon: '🧺', label: 'Hứng xương', hint: 'Đưa {dog} chạy qua lại để hứng xương, né mấy chiếc tất.' },
   train: { icon: '🎓', label: 'Dạy trò', hint: 'Chọn một trò để dạy {dog}. Tập vài lần là quen.' },
   vet:  { icon: '🩺', label: 'Khám bệnh' },
@@ -405,7 +406,7 @@ const CARE_ACTIONS = {
 // The buttons at the bottom; each opens its own actions.
 const CARE_GROUPS = {
   care: { icon: '🍖', label: 'Chăm sóc', actions: ['eat', 'bath', 'brush', 'vet'] },
-  play: { icon: '🎾', label: 'Chơi', actions: ['toys', 'walk', 'game', 'train'] },
+  play: { icon: '🎾', label: 'Chơi', actions: ['toys', 'walk', 'beach', 'game', 'train'] },
   rest: { icon: '🏠', label: 'Nghỉ', actions: ['home', 'decor', 'bed'] }
 };
 
@@ -432,6 +433,11 @@ const WALK = {
     bone:      { icon: '🦴', food: 3 },
     flower:    { icon: '🌼', food: 0 },
     butterfly: { icon: '🦋', food: 0 }
+  },
+  beachFinds: {
+    shell:     { icon: '🐚', food: 0 },
+    crab:      { icon: '🦀', food: 0 },
+    coconut:   { icon: '🥥', food: 3 }
   }
 };
 // Presents from the walks, one new one each time. All of them are in the book; the latest six
@@ -488,4 +494,31 @@ const TRAINING = {
   chance: [0.45, 0.6, 0.75, 0.88, 0.95, 1], // of doing it right, by skill from 0 to 5
   confused: 1.5,                           // seconds of not getting it
   fun: 5
+};
+
+// The soft lights and what floats in the yard (effects.js). Colours without # are red, green, blue.
+const EFFECTS = {
+  petals: 9, fall: 11,           // how many on a screen 900 wide, seconds one takes to fall
+  petalColors: ['#F9BDD0', '#FFE3EA', '#F7A1B5', '#FFF6F2'],
+  fireflies: 16, firefly: '233, 255, 130',
+  ring: '255, 226, 130', spark: '255, 246, 200',
+  sparkTime: 1.3, growTime: 3.2, // seconds
+  leafColors: ['#E8A23C', '#D9673C', '#8DB84A', '#F0C95A'],
+  zoom: { stroke: 1.16, breathe: 1.4 }, // how near the view comes
+  shadowLong: 1.1,               // length of the shadow at sunrise and sunset, times the height
+  // The light on the pet: red, green, blue as factors, 1 = its own colour. bright = the side towards the
+  // light, shady = the other side, rim = added along the edge towards the light
+  tones: {
+    day:   { bright: [1, 1, 1],          shady: [1, 1, 1],          rim: [0.05, 0.05, 0.03] },
+    dusk:  { bright: [1.06, 0.93, 0.8],  shady: [0.9, 0.79, 0.86],  rim: [0.5, 0.25, 0.06] },
+    rain:  { bright: [0.87, 0.91, 0.96], shady: [0.9, 0.93, 1],     rim: [0, 0, 0] },
+    night: { bright: [0.68, 0.74, 0.95], shady: [0.56, 0.62, 0.88], rim: [0.16, 0.22, 0.36] },
+    lamp:  { bright: [1.02, 0.9, 0.74],  shady: [0.8, 0.68, 0.66],  rim: [0.28, 0.17, 0.05] }
+  }
+};
+
+const BEACH_COLORS = {
+  day:   { sea: '#4FB3D9', seaNear: '#9BE0E4', sand: '#F6E3B4', sandNear: '#EFD39A', wet: '#DDBF88', grain: '#DDBE86', island: '#9CCBB4' },
+  dusk:  { sea: '#C77F9B', seaNear: '#F3B79E', sand: '#F3CDA0', sandNear: '#E4AE85', wet: '#CE9878', grain: '#CC9872', island: '#A57C95' },
+  night: { sea: '#263B6E', seaNear: '#42659A', sand: '#6F6F8C', sandNear: '#5B5C7C', wet: '#50527A', grain: '#54557A', island: '#2C3A63' }
 };
