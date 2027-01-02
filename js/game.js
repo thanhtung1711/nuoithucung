@@ -110,15 +110,26 @@
   const grown = spring(Care.age().index / (CARE.ages.length - 1));
   const big = () => scale * (1 + 0.12 * grown.value);
 
+  // Where the pet goes by itself
+  const SPOTS_TO_BE = {
+    window: () => ({ x: Room.windowX, y: Yard.top() }),
+    rug: () => ({ x: width * 0.45, y: Math.min(lowest(), Yard.horizon() + (height - Yard.horizon()) * 0.42) }),
+    lamp: () => ({ x: width * 0.5 + 30 * scale, y: Yard.top() + 12 * scale }),
+    umbrella: () => Yard.bed()
+  };
+  const ownSpot = () => (Whims.spot && !play ? SPOTS_TO_BE[Whims.spot]() : null);
+
   // Runs after the ball, or chases the pointer from a distance and stops next to it.
   function move(dt) {
-    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && y.value > lowest() + 3 * scale) || (Whims.name && !Whims.chasing) || belly.value > 0.12; // only makes room for the buttons, or first gets up off its back
+    const spot = ownSpot();
+    const stays = HOLDS.has(play) || (play === 'eat' && !food) || (!play && y.value > lowest() + 3 * scale) || (Whims.name && !Whims.chasing && !spot) || belly.value > 0.12; // only makes room for the buttons, or first gets up off its back
     const hunting = Whims.chasing;
-    const after = ['chase', 'eat', 'bed', 'tug', 'game'].includes(play) || stays || hunting;
+    const after = ['chase', 'eat', 'bed', 'tug', 'game'].includes(play) || stays || hunting || Boolean(spot);
     if (play === 'walk') return stroll(dt);
     const to = play === 'game' ? { x: goal().x, y: lowest() } : stays ? { x: x.value, y: Math.min(y.value, lowest()) }
       : play === 'bed' ? Yard.bed()
       : play === 'tug' ? beside(ball, tugging ? 30 : 12)
+      : spot ? spot
       : hunting ? beside(Whims.butterfly, -14)
       : after ? beside(play === 'eat' ? bowl : ball) : goal();
     const dx = to.x - x.value, dy = to.y - y.value;
@@ -128,7 +139,7 @@
     chasing = !STAYS.has(play) && !inBed && !(food && eaten) && !caught() && distance > (chasing ? stop : start);
     near = distance;
     // Fast when far away, slowing down on the way in
-    const top = play === 'game' ? CATCH.runSpeed : tugging ? 30 + distance : after ? BALL.chaseSpeed : B.maxSpeed;
+    const top = play === 'game' ? CATCH.runSpeed : tugging ? 30 + distance : spot ? (Rain.on ? 170 : 75) : after ? BALL.chaseSpeed : B.maxSpeed;
     const pace = chasing ? clamp((distance - stop) * (after ? 2.6 : B.slowDown), tugging ? 5 : after ? 50 : B.minSpeed, top) : 0;
     const k = pace / (distance || 1);
     pull(vx, dx * k - vx.value, B.paceRate, 1, dt);
@@ -163,7 +174,7 @@
       Sound.play('ding');
       if (kind === 'gift') return finishWalk();
       Care.add('fun', WALK.fun);
-      Care.add('food', Walk.finds[kind].food);
+      Care.add('food', WALK.finds[kind].food);
       addHeart();
       tell(`{dog} đã nhặt được ${Walk.count} món.`);
     }
@@ -208,11 +219,11 @@
 
   // Indoors or outdoors, with a short fade
   let veil = 0;
-  const showPlace = () => Yard.show(Care.facts.place, Care.found.slice(-6).map(key => PRESENTS[key].icon));
+  const showPlace = () => Yard.show(Care.facts.place, Care.shelf().map(key => PRESENTS[key].icon), Care.room);
+  document.addEventListener('roomchange', () => showPlace());
   function changePlace() {
     veil = 1;
     Whims.leave();
-    if (Care.facts.place !== 'room') Room.leave();
     showPlace();
   }
 
@@ -258,12 +269,10 @@
     tufts = tufts.filter(t => time - t.born < 1.6);
     Sound.hold('water', play === 'bath' && tool === 'rinse');
     Sound.hold('dryer', play === 'bath' && tool === 'dry');
-    Sound.hold('waves', play === 'walk' && Walk.beach, 0.8);
-    comeNear(dt);
     Room.step(dt, inBed);
-    const rainy = Room.raining && play !== 'walk';
-    Sound.hold('rain', rainy, 0.8);
-    if (rainy && Math.random() < 6 * dt) Sound.play('drop');
+    Rain.step(dt);
+    Sound.hold('rain', Rain.on, 0.8);
+    if (Rain.on && Math.random() < 6 * dt) Sound.play('drop');
     if (play === 'bed' && weight.sleep.value > 0.9 && time > snoreAt) {
       snoreAt = time + 3.2;
       Sound.play('snore');
@@ -288,7 +297,9 @@
     idle = (pace > 8 && !Whims.name) || !free ? 0 : idle + dt;
     if (Whims.name && Math.hypot(pointer.x - leftAt.x, pointer.y - leftAt.y) > 60 * scale) Whims.stop(); // called away
     if (!Whims.name) leftAt = { x: pointer.x, y: pointer.y };
+    const own = ownSpot();
     Whims.step(dt, time, {
+      away: own ? Math.hypot(own.x - x.value, own.y - y.value) / scale : 0,
       free: free && (pace < 8 || Boolean(Whims.name)), idle, cheerful: !sadNow, outdoors: Care.facts.place !== 'room', near: near < 40,
       area: { left: 0, right: width, top: Yard.top(), bottom: lowest(), scale }
     });
@@ -518,18 +529,13 @@
     for (let i = 0; i < 3; i++) addHeart();
   }
 
-  let lightNow = null; // on the pet and the toys, see Effects.light
-  // A colour in that light; much = how strongly it shows, as the white edges take on less of it
-  const lit = (hex, much = 1) => `rgb(${lightNow.bright.map((v, i) => Math.min(255, Math.round(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) * (1 + (v - 1) * much)))).join()})`;
-  const litEdge = () => lit(DOG_COLORS.sticker, 0.55);
-
   function drawRope() {
     const mouth = Dog.mouthAt(currentPose(), yaw.value);
     const mx = x.value + mouth[0] * scale, my = y.value - mouth[1] * scale;
     const sag = 10 * scale * (1 - pulled);
     ctx.save();
     ctx.lineCap = 'round';
-    for (const [extra, colour] of [[5, litEdge()], [0, lit(toy().color)]]) {
+    for (const [extra, colour] of [[5, DOG_COLORS.sticker], [0, toy().color]]) {
       ctx.strokeStyle = colour;
       ctx.lineWidth = (4.5 + extra) * scale;
       ctx.beginPath();
@@ -569,9 +575,9 @@
     ctx.ellipse(2, 0, r * (1.15 + up / 120), r * (0.5 + up / 240), 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.translate(0, -up - r);
-    ctx.fillStyle = litEdge();
+    ctx.fillStyle = DOG_COLORS.sticker;
     toyShape(2.6, r);
-    ctx.fillStyle = lit(toy().color);
+    ctx.fillStyle = toy().color;
     toyShape(0, r);
     if (Care.facts.toy !== 'ball') {
       if (Care.facts.toy === 'disc') {
@@ -587,7 +593,7 @@
     ctx.clip();
     ctx.save();
     ctx.rotate(ball.turn);
-    ctx.strokeStyle = lit(DOG_COLORS.sticker);
+    ctx.strokeStyle = DOG_COLORS.sticker;
     ctx.lineWidth = 1.3;
     for (const side of [1, -1]) {
       ctx.beginPath();
@@ -868,17 +874,14 @@
     showCare();
   }
 
-  // The button that started what is going on
-  const running = () => (play === 'walk' && Walk.beach ? 'beach' : play);
-
   function showCare() {
     careMenu.hidden = !group;
     for (const b of groupMenu.children) b.setAttribute('aria-expanded', String(b.dataset.group === group));
     for (const b of careMenu.children) {
       const name = b.dataset.action;
-      b.hidden = !group || !CARE_GROUPS[group].actions.includes(name);
-      b.setAttribute('aria-pressed', String(name === running() || (name === 'toys' && toysOpen)));
-      b.style.setProperty('--done', `${Math.round(100 * (name !== running() ? 0 : name === 'brush' ? brushed : play === 'walk' ? Walk.share : name === 'game' ? 1 - Catch.left / CATCH.time : 0))}%`);
+      b.hidden = !group || !CARE_GROUPS[group].actions.includes(name) || (name === 'decor' && Care.facts.place !== 'room');
+      b.setAttribute('aria-pressed', String(name === play || (name === 'toys' && toysOpen)));
+      b.style.setProperty('--done', `${Math.round(100 * (name !== play ? 0 : name === 'brush' ? brushed : name === 'walk' ? Walk.share : name === 'game' ? 1 - Catch.left / CATCH.time : 0))}%`);
       if (name === 'home') b.replaceChildren(...faceOf(Care.facts.place === 'room' ? { icon: '🌳', label: 'Ra sân' } : CARE_ACTIONS.home));
     }
     foodMenu.hidden = play !== 'eat' || Boolean(food);
@@ -903,6 +906,7 @@
       group = 'play';
       return showCare();
     }
+    if (name === 'decor') return Decor.open();
     if (name === 'home') {
       Care.facts.place = Care.facts.place === 'room' ? 'yard' : 'room';
       changePlace();
@@ -914,16 +918,14 @@
       return;
     }
     if (play === 'walk') changePlace(); // goes home
-    if (running() === name) return setPlay(null);   // same button again = stop
+    if (play === name) return setPlay(null);        // same button again = stop
     if (carried) dropBall();
     strokes = 0;
-    const out = name === 'walk' || name === 'beach';
-    if (out) Walk.start(name === 'beach');
-    if (out) setPlay('walk');
-    else if (STEPS[name]) startSteps(name);
+    if (STEPS[name]) startSteps(name);
     else setPlay(name);
     if (name === 'game') Catch.start();
-    if (out) {
+    if (name === 'walk') {
+      Walk.start();
       way = 1;
       veil = 1;
       pointer.x = width * 0.32; // waits until the player leads the way
@@ -1404,7 +1406,7 @@
     ctx.save();
     ctx.translate(trick.x + trick.side * trick.span / 2, y.value - 60 * big());
     ctx.scale(big() * size, big() * size);
-    for (const [wide, colour] of [[8, litEdge()], [4.5, lit('#F2743B')]]) {
+    for (const [wide, colour] of [[8, DOG_COLORS.sticker], [4.5, '#F2743B']]) {
       ctx.strokeStyle = colour;
       ctx.lineWidth = wide;
       ctx.beginPath();
@@ -1433,7 +1435,6 @@
       tell(`{dog} đã lớn thêm, giờ là ${Pet.kind.noun} ${CARE.ages[index].label}.`);
       Sound.play('ding');
       for (let i = 0; i < 6; i++) addHeart();
-      Effects.grow(time);
       Care.save();
     }
   }
@@ -1633,63 +1634,26 @@
     document.querySelector('meta[name="theme-color"]').content = on ? YARD_COLORS.night.sky : YARD_COLORS.day.sky;
   }
 
-  // The view comes a little nearer while the pet is stroked, and more while breathing together
-  const zoom = spring(1);
-  let camera = { x: 0, y: 0, z: 1 }; // a spot of the yard is drawn at x + spot * z
-  function comeNear(dt) {
-    const near = Effects.still ? 1 : play === 'breathe' ? EFFECTS.zoom.breathe : petted ? EFFECTS.zoom.stroke : 1;
-    pull(zoom, near - zoom.value, play === 'breathe' ? 0.9 : 1.8, 1, dt);
-  }
-  function aim() {
-    const z = zoom.value < 1.001 ? 1 : zoom.value, middle = clamp(settled.value, 0, 1); // breathing: also towards the middle
-    const cx = x.value, cy = y.value - 38 * big();
-    camera = {
-      x: clamp(cx * (1 - z) + middle * (width / 2 - cx), width * (1 - z), 0), // never past the edge of the picture
-      y: clamp(cy * (1 - z) + middle * (height / 2 - cy), height * (1 - z), 0), z
-    };
-    for (const layer of [under, over]) {
-      layer.save();
-      layer.translate(camera.x, camera.y);
-      layer.scale(z, z);
-    }
-  }
-  // The same event, with the spot in the yard that is under the pointer
-  const inYard = e => ({ clientX: (e.clientX - camera.x) / camera.z, clientY: (e.clientY - camera.y) / camera.z, timeStamp: e.timeStamp, pointerId: e.pointerId });
-
   // still = the picture stays like this for a while, without the pet's own layer
   function render(still = false) {
     Daylight.update();
     const { light } = Daylight;
     ctx = under;
     over.clearRect(0, 0, width, height);
-    aim();
     const view = { width, height, scale, horizon: Yard.horizon(), top: Yard.top(), bottom: lowest() };
     if (play === 'walk') {
       Walk.draw(ctx, view, time);
       Walk.drawItems(ctx, view, { x: x.value, y: y.value }, false, time, emoji);
     } else Yard.draw(ctx, light, time);
     setNight(light.dark > 0.3);
-    const outside = play === 'walk' || Care.facts.place === 'yard';
-    lightNow = Effects.light(outside, 0.5 - x.value / width);
     const behind = ball.y < y.value, away = play === 'walk' || play === 'game';
     if (!carried && !away && behind) drawBall();
     const bowlBehind = bowl.y < y.value;
     if (food && bowlBehind) drawBowl();
     drawHoop(false);
     const spin = doing('spin') ? Math.PI * 2 * trickShare(0.1, 0.9) : Whims.spin;
-    const airy = outside && !away;
-    const joy = clamp(happy.value, 0, 1);
-    if (airy) Effects.drawAir(ctx, view, y.value, false, time);
-    Effects.drawRing(ctx, x.value, y.value, big(), joy, time);
-    const show = trick && trick.good ? { name: trick.name, t: (time - trick.at) / trickTime() } : null;
-    const body = { x: x.value, y: y.value, size: big(), side: Math.sin(yaw.value) < 0 ? -1 : 1, lift: 0, indoors: !outside };
-    if (show) {
-      body.lift = currentPose().lift || 0;
-      Effects.drawTrick(ctx, show.name, show.t, body, false, time);
-    }
-    Dog.draw(under, over, x.value, y.value, scale, yaw.value + spin, shown = currentPose(), time, still, outside ? Effects.shade() : null, lightNow, camera);
+    Dog.draw(under, over, x.value, y.value, scale, yaw.value + spin, shown = currentPose(), time, still);
     ctx = over;
-    if (show) Effects.drawTrick(ctx, show.name, show.t, body, true, time);
     drawHoop(true);
     if (food && !bowlBehind) drawBowl();
     if (tugging) drawRope();
@@ -1700,8 +1664,7 @@
     if (play === 'walk') Walk.drawItems(ctx, view, { x: x.value, y: y.value }, true, time, emoji);
     if (play === 'game') Catch.draw(ctx, scale, time, emoji);
     if (!away) Whims.draw(ctx, scale, emoji);
-    if (airy) Effects.drawAir(ctx, view, y.value, true, time);
-    Effects.drawSparks(ctx, x.value, y.value, big(), joy, time);
+    if (play === 'walk' || Care.facts.place === 'yard') Rain.drawDrops(ctx, view, play === 'walk' ? null : Yard.dry(), time);
     drawHearts();
     drawWish();
     const dim = 0.05 * light.dark + (0.16 + 0.07 * light.dark) * hush.value;
@@ -1713,8 +1676,6 @@
       ctx.fillStyle = `rgba(255, 255, 255, ${veil})`;
       ctx.fillRect(0, 0, width, height);
     }
-    under.restore();
-    over.restore();
   }
 
   let waiting = false; // for the panel to close
@@ -1764,17 +1725,17 @@
   const onBall = e => !carried && !caring() &&
     Math.hypot(e.clientX - ball.x, e.clientY - (ball.y - ball.h - BALL.radius * scale)) < Math.max(26, BALL.radius * 1.6 * scale);
 
-  // The lamp, the curtains or the window under the pointer, unless the pet is in front or busy
+  // The lamp, the curtains, the window or a cloud under the pointer, unless the pet is in front or busy
   const thing = e => {
-    if (Care.facts.place !== 'room' || (play && play !== 'bed' && play !== 'breathe')) return null;
+    if (play && play !== 'bed' && play !== 'breathe') return null;
+    if (Care.facts.place !== 'room') return !onDog(e) && Yard.onCloud(e.clientX, e.clientY) ? 'cloud' : null;
     return onDog(e) && e.clientY > Yard.horizon() - 42 * scale ? null : Room.at(e.clientX, e.clientY);
   };
 
   let press = null; // a press on the dog: a bark if it stays put, a stroke if it moves
   let trail = [];   // recent pointer positions while the ball is held
 
-  canvas.addEventListener('pointermove', event => {
-    const e = inYard(event);
+  canvas.addEventListener('pointermove', e => {
     const dx = e.clientX - pointer.x;
     const moved = Math.hypot(dx, e.clientY - pointer.y);
     point(e);
@@ -1805,15 +1766,14 @@
     if (onDog(e) && !play) stroke(e, Math.min(moved, 40) / scale);
     canvas.style.cursor = onBall(e) ? 'grab' : thing(e) || onDog(e) ? 'pointer' : 'default';
   });
-  canvas.addEventListener('pointerdown', event => {
-    const e = inYard(event);
+  canvas.addEventListener('pointerdown', e => {
     press = null;
     const touched = thing(e);
     if (touched) {
       if (!caring()) closeGroup();
       Room.touch(touched);
       Sound.play(touched === 'curtain' ? 'scrub' : 'click');
-      learn('room');
+      if (touched !== 'cloud') learn('room');
       if (told === ROOM_HINT) tell(idleHint());
       return;
     }
@@ -1839,8 +1799,7 @@
       pointer.y = e.clientY;
     } else point(e);
   });
-  canvas.addEventListener('pointerup', event => {
-    const e = inYard(event);
+  canvas.addEventListener('pointerup', e => {
     if (tugging || play === 'watch') learn('throw');
     if (tugging) winRope(); // letting go = the dog wins
     else if (play === 'watch' || play === 'tug') {

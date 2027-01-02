@@ -7,6 +7,8 @@ const Whims = (() => {
   let busy = false;       // the act is going on
   let power = 0;          // how much of its pose shows, 0 to 1
   let hop = 0;
+  let setOff = 0;         // when it left for the spot
+  let there = true;       // reached the spot of the act, if it has one
   let spin = 0;           // how far it has turned on the spot
   let nextAt = FIRST_WHIM, acts = 0, napUntil = 0;
   let butterfly = null;   // x, y = spot on the ground in pixels, h = height above it in dog units
@@ -29,6 +31,8 @@ const Whims = (() => {
   function start(name) {
     act = { name, at: time, side: Math.random() < 0.5 ? -1 : 1 };
     busy = true;
+    there = !WHIMS[name].spot;
+    setOff = time;
     if (name === 'butterfly') butterfly = null; // step() lets a new one in
   }
 
@@ -39,21 +43,30 @@ const Whims = (() => {
   }
 
   function choose(cheerful, outdoors) {
-    const names = Object.keys(WHIMS).filter(name =>
-      (!act || name !== act.name) && (cheerful || WHIMS[name].calm) && (outdoors || !WHIMS[name].outdoors));
-    const weights = names.map(name => nature().likes[name] ?? (WHIMS[name].own ? 0 : 1));
+    const wet = Rain.on && outdoors;
+    const names = Object.keys(WHIMS).filter(name => {
+      const w = WHIMS[name];
+      return (!act || name !== act.name) && (cheerful || w.calm) && !(outdoors ? w.indoors : w.outdoors)
+        && !(w.rain && !wet) && !(w.dry && wet) && !(w.evening && Room.warmth < 0.3);
+    });
+    const weights = names.map(name => (nature().likes[name] ?? (WHIMS[name].own ? 0 : 1))
+      * (name === 'shelter' ? 12 : name === 'sill' && Rain.on ? 2.5 : 1)); // rain is worth watching
     let pick = Math.random() * weights.reduce((sum, w) => sum + w, 0);
     start(names.find((name, i) => (pick -= weights[i]) < 0) || 'stretch');
   }
 
   // free = nothing else to do, idle = seconds without moving,
-  // near = right under the butterfly, area = { left, right, top, bottom, scale } for the butterfly
-  function step(dt, now, { free, idle, cheerful, outdoors, near, area }) {
+  // away = dog units to the spot of the act, near = right under the butterfly, area = { left, right, top, bottom, scale } for the butterfly
+  function step(dt, now, { free, idle, cheerful, outdoors, away = 0, near, area }) {
     time = now;
     if (!free) {
       if (busy) stop();
       napUntil = acts = 0;
       nextAt = Math.max(nextAt, time + FIRST_WHIM);
+    } else if (busy && !there) {
+      act.at = time; // the act starts on arrival
+      if (away < 5) there = true;
+      else if (time - setOff > 9) stop(); // something is in the way
     } else if (busy) {
       if (time - act.at > WHIMS[act.name].time) {
         stop();
@@ -68,7 +81,7 @@ const Whims = (() => {
       if (acts >= nature().acts) napUntil = time + nature().nap;
       else choose(cheerful, outdoors);
     }
-    power += ((busy ? 1 : 0) - power) * (1 - Math.exp(-9 * dt));
+    power += ((busy && there ? 1 : 0) - power) * (1 - Math.exp(-9 * dt));
     hop += ((near && chasing() ? 1 : 0) - hop) * (1 - Math.exp(-8 * dt));
     if (busy && act.name === 'tail') spin = act.side * 4 * Math.PI * share(0.12, 0.86);
     else if (busy && act.name === 'binky') spin = 0.55 * (leap(0.1, 0.45) - leap(0.5, 0.85)) * act.side;
@@ -191,6 +204,29 @@ const Whims = (() => {
       for (const leg of ['fl', 'fr']) p[leg + 'Y'] += 6 * up;
       p.headRoll += 0.2 * act.side * up;
       p.ear += 0.4 * up;
+    } else if (act.name === 'sill') { // looks out, now and then tilts its head
+      p.headPitch += (0.3 + 0.06 * Math.sin(time * 0.9)) * power;
+      p.headRoll += 0.22 * Math.sin(time * 0.7) ** 3 * power;
+      p.headYaw += 0.3 * Math.sin(time * 0.45) * power;
+      p.tailSide = p.tailSide * (1 - power) + 0.5 * Math.sin(time * 1.6) * power;
+      p.mouth *= 1 - power;
+      p.tongue *= 1 - power;
+    } else if (act.name === 'rug') { // curled up, half awake
+      p.zzz *= 1 - power;
+      p.eye += ((Math.sin(time * 0.8) > 0.2 ? 0.55 : 0.05) - p.eye) * power;
+      p.headYaw += 0.35 * power;
+      p.headRoll += 0.08 * Math.sin(time * 0.8) * power;
+      p.tailSide += 0.25 * Math.sin(time * 1.2) * power;
+    } else if (act.name === 'lamp') { // warms itself with closed eyes
+      p.headPitch += 0.16 * power;
+      p.headY -= 1.5 * power;
+      p.eye *= 1 - (Math.sin(time * 0.7) > -0.5 ? 0.95 : 0.3) * power;
+      p.mouth *= 1 - power;
+      p.tongue *= 1 - power;
+    } else if (act.name === 'shelter') { // watches the rain from under the umbrella
+      p.headPitch += (0.18 + 0.12 * Math.sin(time * 0.6)) * power;
+      p.headYaw += 0.35 * Math.sin(time * 0.4) * power;
+      p.tongue *= 1 - power;
     } else { // follows it with its eyes and hops after it
       const jump = Math.max(0, Math.sin(time * 6.5)) * hop * power;
       p.headPitch += 0.28 * power;
@@ -221,8 +257,9 @@ const Whims = (() => {
       butterfly = null;
     },
     get name() { return busy ? act.name : null; },
-    get from() { return busy ? WHIMS[act.name].from : null; },
-    get turn() { return busy ? WHIMS[act.name].turn : 0; },
+    get from() { return !busy ? null : there ? WHIMS[act.name].from : 'stand'; },
+    get turn() { return busy && there ? WHIMS[act.name].turn : 0; },
+    get spot() { return (busy && WHIMS[act.name].spot) || null; }, // where it wants to be
     get spin() { return spin; },
     get turning() { return Boolean(turning()); },
     get napping() { return napUntil > 0; },

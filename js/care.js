@@ -2,6 +2,7 @@
 // and saved on this device (sync.js can share the save). Nothing bad happens at zero, the dog only looks sad.
 const Care = (() => {
   const KEY = 'nuoithucung.care';
+  const SHELF = 6; // presents that fit on it
   const NAMES = Object.keys(CARE.needs);
   const level = {};
   for (const name of NAMES) level[name] = CARE.needs[name].start;
@@ -12,6 +13,7 @@ const Care = (() => {
   const facts = { toy: 'ball', favourite: treats[Math.floor(Math.random() * treats.length)], tasted: false, place: 'yard', best: 0 };
   const allowed = { toy: Object.keys(TOYS), favourite: treats, tasted: [true, false], place: ['yard', 'room'] };
   const fits = (key, value) => (allowed[key] ? allowed[key].includes(value) : Number.isInteger(value) && value >= 0);
+  const room = {};  // what was chosen for the room: a colour for each part of ROOM_STYLES, and shelf = keys of presents
   const found = []; // keys of the presents from the walks, oldest first
   let growth = 0;
   let asleep = false;
@@ -39,7 +41,24 @@ const Care = (() => {
     asleep = Boolean(saved.asleep);
     at = saved.at;
     const more = addPresents(saved);
+    furnish(saved.room || {});
     return same ? keepBest(before) || more : more;
+  }
+
+  // Only takes what makes sense
+  function furnish(saved) {
+    for (const key in room) delete room[key];
+    for (const part in ROOM_STYLES) if (Object.hasOwn(ROOM_STYLES[part], saved[part])) room[part] = saved[part];
+    if (Array.isArray(saved.shelf)) room.shelf = [...new Set(saved.shelf)].filter(key => found.includes(key)).slice(0, SHELF);
+  }
+
+  // Keys of what stands on the shelf: what was chosen, otherwise the newest
+  const shelf = () => room.shelf || found.slice(-SHELF);
+
+  // Puts a present on the shelf or takes it off. On a full shelf it takes the place of the first one.
+  function shelve(key) {
+    const now = shelf();
+    room.shelf = now.includes(key) ? now.filter(k => k !== key) : [...now.slice(now.length < SHELF ? 0 : 1), key];
   }
 
   // Older saves only have a count; presents used to come in the order of the list.
@@ -98,6 +117,7 @@ const Care = (() => {
     if (!left.length) return null;
     const key = left[Math.floor(Math.random() * left.length)];
     found.push(key);
+    if (room.shelf && room.shelf.length < SHELF) room.shelf.push(key);
     return PRESENTS[key];
   }
 
@@ -143,7 +163,7 @@ const Care = (() => {
     }
   }
 
-  const snapshot = () => ({ ...level, asleep, at, growth, skill, facts, found });
+  const snapshot = () => ({ ...level, asleep, at, growth, skill, facts, found, room });
 
   function save() {
     try {
@@ -152,7 +172,7 @@ const Care = (() => {
   }
 
   return {
-    level, skill, facts, found, findPresent, age, add, pass, wants, build, show, save, snapshot, load, merge, addPresents,
+    level, skill, facts, found, room, shelf, shelve, findPresent, age, add, pass, wants, build, show, save, snapshot, load, merge, addPresents,
     get asleep() { return asleep; },
     set asleep(value) { asleep = value; }
   };

@@ -7,6 +7,8 @@ const Yard = (() => {
   let pictures = {}; // by light
   let place = 'yard';
   let presents = []; // icons of what stands on the shelf
+  let dressed = '';  // the colours chosen for the room
+  let shownAt = 0;   // time of the last picture
   let clouds = [], stars = [];
 
   // Same "random" garden every time
@@ -147,7 +149,7 @@ const Yard = (() => {
   const wide = () => width > 700;
 
   function paintRoom(g, light) {
-    const c = ROOM_COLORS[light], h = horizon(), roll = dice(3);
+    const c = Room.colors[light], h = horizon(), roll = dice(3);
     const fade = (y0, y1, from, to) => {
       const b = g.createLinearGradient(0, y0, 0, y1);
       b.addColorStop(0, from);
@@ -217,6 +219,7 @@ const Yard = (() => {
   // dark and glow as in Daylight
   function draw(ctx, { dark, glow }, time) {
     if (!width || !height) return;
+    shownAt = time;
     const layer = (light, alpha) => {
       if (alpha < 0.01) return;
       pictures[light] ||= paint(light);
@@ -235,11 +238,18 @@ const Yard = (() => {
       layer('dusk', dusk);
     }
     layer('night', night);
+    if (place === 'yard') {
+      Rain.drawGround(ctx, { width, height, scale, horizon: horizon() }, dry(), time);
+      drawUmbrella(ctx);
+    }
     if (place === 'room') Room.draw(ctx, { width, height, scale, h: horizon(), wide: wide() }, time);
   }
 
-  function show(newPlace, icons) {
-    if (newPlace === place && icons.join() === presents.join()) return;
+  function show(newPlace, icons, chosen) {
+    const colors = JSON.stringify(chosen);
+    if (newPlace === place && icons.join() === presents.join() && colors === dressed) return;
+    if (colors !== dressed) Room.dress(chosen);
+    dressed = colors;
     place = newPlace;
     presents = icons;
     pictures = {};
@@ -265,6 +275,11 @@ const Yard = (() => {
     }
     if (sun) drawBody(ctx, sun, between(day.sun, dusk.sun, dusk.sun), 16);
     if (moon) drawBody(ctx, moon, C.star, 15);
+    if (Rain.level > 0.01) {
+      ctx.globalAlpha = 0.85 * Rain.level;
+      ctx.fillStyle = Rain.sky();
+      ctx.fillRect(0, 0, width, h + 2);
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -281,13 +296,16 @@ const Yard = (() => {
     }
   }
 
+  // Where a cloud is now
+  function cloudSpot(c, time) {
+    const span = width + 160 * scale;
+    return { x: (c.x * span + time * c.speed * scale) % span - 80 * scale, y: c.y * (horizon() - 30 * scale), s: c.size * scale };
+  }
+
   function drawClouds(ctx, dark, time) {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.globalAlpha = 0.85 - 0.72 * Math.min(1, Math.max(0, dark));
+    ctx.fillStyle = Rain.cloud((0.85 - 0.72 * Math.min(1, Math.max(0, dark))) * (1 + 0.15 * Rain.level));
     for (const c of clouds) {
-      const span = width + 160 * scale;
-      const x = (c.x * span + time * c.speed * scale) % span - 80 * scale, y = c.y * (horizon() - 30 * scale);
-      const s = c.size * scale;
+      const { x, y, s } = cloudSpot(c, time);
       ctx.beginPath();
       for (const [dx, dy, r] of [[-20, 3, 10], [-6, -4, 14], [11, -1, 12], [24, 4, 8]]) {
         ctx.moveTo(x + (dx + r) * s, y + dy * s);
@@ -295,8 +313,39 @@ const Yard = (() => {
       }
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
   }
 
-  return { resize, draw, drawSky, show, top, bed, horizon };
+  const onCloud = (x, y) => clouds.some(c => {
+    const spot = cloudSpot(c, shownAt);
+    return Math.abs(x - spot.x) < 38 * spot.s && Math.abs(y - spot.y) < Math.max(24, 20 * spot.s);
+  });
+
+  // Opens over the cushion when it rains
+  function drawUmbrella(g) {
+    const open = Rain.level, b = bed(), top = Daylight.between('#E8705F', '#D9664F', '#8E4A5C'), light = Daylight.between('#FFF3E2', '#FBE3CC', '#A69BB4');
+    if (open < 0.02) return;
+    g.save();
+    g.translate(b.x + 2 * scale, b.y - 6 * scale);
+    g.scale(scale, scale);
+    g.globalAlpha = Math.min(1, open * 3);
+    g.fillStyle = Daylight.between('#8A5F3C', '#80573A', '#4C3A48');
+    g.fillRect(-1.6, -92, 3.2, 92);
+    g.translate(0, -70);
+    const wide = 12 + 44 * open;
+    for (let i = 0; i < 6; i++) { // six strips of cloth between the top and the rim
+      const from = -wide + i * wide / 3, to = from + wide / 3;
+      g.fillStyle = i % 2 ? light : top;
+      g.beginPath();
+      g.moveTo(0, -27);
+      g.quadraticCurveTo(from * 0.8, -22, from, 0);
+      g.quadraticCurveTo((from + to) / 2, 6, to, 0);
+      g.quadraticCurveTo(to * 0.8, -22, 0, -27);
+      g.fill();
+    }
+    g.restore();
+  }
+  // The dry place under it
+  const dry = () => (place === 'yard' ? { x: bed().x, y: bed().y, r: 54 * scale } : null);
+
+  return { resize, draw, drawSky, show, onCloud, dry, top, bed, horizon };
 })();

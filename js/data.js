@@ -88,6 +88,35 @@ const HATS = {
   bow:   { label: 'Nơ',    shape: 4, main: '#EC5F86', trim: '#C93F68', icon: '🎀' }
 };
 
+// Colours to choose from in the room. The first of each is the one in ROOM_COLORS; the others only say
+// how they look by day.
+const ROOM_STYLES = {
+  wall: {
+    cream:  { label: 'Kem' },
+    mint:   { label: 'Bạc hà', wall: '#DCEFE3', wallLow: '#C6E2D0', stripe: '#D1E9DA' },
+    sky:    { label: 'Xanh', wall: '#DCEAF6', wallLow: '#C5DBEE', stripe: '#D1E3F3' },
+    rose:   { label: 'Hồng', wall: '#FBDDE0', wallLow: '#F4C8CE', stripe: '#F8D3D8' },
+    lilac:  { label: 'Tím', wall: '#E6DDF3', wallLow: '#D3C6E8', stripe: '#DDD2EE' },
+    butter: { label: 'Vàng', wall: '#FBF0C4', wallLow: '#F3E2A2', stripe: '#F7E9B4' }
+  },
+  rug: {
+    pink:   { label: 'Hồng' },
+    blue:   { label: 'Xanh', rug: '#8FB4DC', rugInner: '#C8DCF1' },
+    green:  { label: 'Lá', rug: '#9CC58C', rugInner: '#D3E8C5' },
+    sand:   { label: 'Cát', rug: '#D39A55', rugInner: '#F3DDB4' },
+    purple: { label: 'Tím', rug: '#B39AD6', rugInner: '#DDD0F0' },
+    grey:   { label: 'Xám', rug: '#A2A5B2', rugInner: '#DADCE3' }
+  },
+  curtain: {
+    mint:   { label: 'Ngọc' },
+    cream:  { label: 'Kem', curtain: '#EAD3A2' },
+    blue:   { label: 'Xanh', curtain: '#86ABDA' },
+    rose:   { label: 'Hồng', curtain: '#E39AA6' },
+    yellow: { label: 'Vàng', curtain: '#E8BC52' },
+    purple: { label: 'Tím', curtain: '#A890CC' }
+  }
+};
+
 // The light outside by the clock: [hour, dark, glow of dawn or dusk], sliding from one line to the next
 const DAYLIGHT = [
   [0, 1, 0],
@@ -173,18 +202,18 @@ const HELP = [
   ] },
   { title: 'Nút phía dưới', items: [
     ['🍖', 'Chăm sóc: cho ăn, tắm, chải lông, khám bệnh.'],
-    ['🎾', 'Chơi: đổi đồ chơi, đi dạo phố hoặc ra biển, hứng xương, dạy trò.'],
+    ['🎾', 'Chơi: đổi đồ chơi, đi dạo, hứng xương, dạy trò.'],
     ['🏠', 'Nghỉ: vào nhà hoặc ra sân, đi ngủ. Trời sáng tối theo giờ thật.']
   ] },
   { title: 'Trong nhà', items: [
     ['💡', 'Bấm cây đèn để bật hoặc tắt.'],
-    ['🌧️', 'Bấm cửa kính để nghe mưa.'],
+    ['🌧️', 'Bấm cửa kính để nghe mưa. Ngoài sân thì bấm đám mây.'],
     ['🪟', 'Bấm rèm để kéo lại hoặc mở ra.'],
-    ['🌙', 'Lúc {dog} ngủ vẫn bấm được.']
+    ['🎨', 'Nghỉ → Trang trí: đổi màu phòng.']
   ] },
   { title: 'Nút ở trên và bên phải', items: [
     ['✏️', 'Đặt tên, đổi giống, trang điểm, sao lưu.'],
-    ['📖', 'Xem quà nhặt được khi đi dạo.'],
+    ['📖', 'Xem quà, bấm món nào để bày lên kệ.'],
     ['🍃', 'Ẩn hết chữ và nút để ngắm.'],
     ['🧘', 'Thở chậm cùng {dog} trong 2 phút.']
   ] }
@@ -258,12 +287,17 @@ const BEHAVIOR = {
 
 // What the pet does by itself when left alone. from = the clip it grows out of,
 // turn = how far it turns sideways so that the act shows, calm = also when it is hungry, dirty or bored
-// own = only for the kinds that have it in their NATURES
+// own = only for the kinds that have it in their NATURES, outdoors and indoors = only there,
+// spot = where it goes first, evening = when the lamp is on, rain = only in the rain, dry = not out in the rain
 const WHIMS = {
   stretch:   { time: 3.8, from: 'stand', turn: 1.25, calm: true },
   scratch:   { time: 3.4, from: 'sit', turn: 0.95, calm: true },
-  roll:      { time: 6, from: 'sleep' },
-  butterfly: { time: 15, from: 'stand', outdoors: true },
+  roll:      { time: 6, from: 'sleep', dry: true },
+  butterfly: { time: 15, from: 'stand', outdoors: true, dry: true },
+  sill:      { time: 14, from: 'sit', turn: 2.7, calm: true, indoors: true, spot: 'window' },
+  rug:       { time: 16, from: 'sleep', calm: true, indoors: true, spot: 'rug' },
+  lamp:      { time: 13, from: 'sit', turn: 0.5, calm: true, indoors: true, spot: 'lamp', evening: true },
+  shelter:   { time: 25, from: 'sit', turn: 0.7, calm: true, outdoors: true, spot: 'umbrella', rain: true },
   tail:      { time: 4.2, from: 'stand', own: true },
   wiggle:    { time: 4, from: 'stand', turn: 2.5, own: true },
   howl:      { time: 5, from: 'sit', turn: 0.95, own: true },
@@ -276,12 +310,12 @@ const FIRST_WHIM = 5;    // seconds of quiet before the first one
 // The character of each kind. likes = how often it picks an act (1 when not named, 0 = never),
 // gap = seconds between two acts, acts = how many before a nap, nap = how long that takes
 const NATURES = {
-  pup:    { likes: { tail: 3, roll: 2 }, gap: [3, 7], acts: 7, nap: 30 },                    // playful
-  corgi:  { likes: { wiggle: 3, butterfly: 1.5 }, gap: [4, 8], acts: 5, nap: 45 },           // jolly, likes its rest
-  husky:  { likes: { howl: 3, butterfly: 2 }, gap: [3, 6], acts: 9, nap: 25 },               // full of energy
-  poodle: { likes: { prance: 3, roll: 0.3, scratch: 0.5 }, gap: [4, 8], acts: 6, nap: 40 },  // elegant
-  cat:    { likes: { groom: 4, stretch: 2, roll: 0.7 }, gap: [6, 11], acts: 3, nap: 70 },    // clean and sleepy
-  rabbit: { likes: { binky: 3, butterfly: 0.5, roll: 0 }, gap: [4, 8], acts: 6, nap: 40 }    // jumps for joy
+  pup:    { likes: { tail: 3, roll: 2, rug: 1.5 }, gap: [3, 7], acts: 7, nap: 30 },                    // playful
+  corgi:  { likes: { wiggle: 3, butterfly: 1.5, rug: 3 }, gap: [4, 8], acts: 5, nap: 45 },           // jolly, likes its rest
+  husky:  { likes: { howl: 3, butterfly: 2, sill: 2 }, gap: [3, 6], acts: 9, nap: 25 },               // full of energy
+  poodle: { likes: { prance: 3, roll: 0.3, scratch: 0.5, lamp: 2.5 }, gap: [4, 8], acts: 6, nap: 40 },  // elegant
+  cat:    { likes: { groom: 4, stretch: 2, roll: 0.7, sill: 5 }, gap: [6, 11], acts: 3, nap: 70 },    // clean and sleepy
+  rabbit: { likes: { binky: 3, butterfly: 0.5, roll: 0, rug: 2 }, gap: [4, 8], acts: 6, nap: 40 }    // jumps for joy
 };
 
 // Breathing slowly together with the pet
@@ -360,19 +394,19 @@ const CARE_ACTIONS = {
   brush: { icon: '✨', label: 'Chải lông', hint: 'Chải chậm rãi khắp người {dog} cho mượt lông.' },
   toys: { icon: '🎾', label: 'Đồ chơi' },
   walk: { icon: '🐾', label: 'Đi dạo', hint: 'Trỏ bên phải {dog} để đi tới, bên trái để quay lại, lên xuống để nhặt đồ.' },
-  beach: { icon: '🏖️', label: 'Ra biển' },
   game: { icon: '🧺', label: 'Hứng xương', hint: 'Đưa {dog} chạy qua lại để hứng xương, né mấy chiếc tất.' },
   train: { icon: '🎓', label: 'Dạy trò', hint: 'Chọn một trò để dạy {dog}. Tập vài lần là quen.' },
   vet:  { icon: '🩺', label: 'Khám bệnh' },
   home: { icon: '🏠', label: 'Vào nhà' },
+  decor: { icon: '🎨', label: 'Trang trí' },
   bed:  { icon: '🌙', label: 'Đi ngủ', hint: '{dog} đang ngủ. Bấm vào {dog} để gọi dậy.' }
 };
 
 // The buttons at the bottom; each opens its own actions.
 const CARE_GROUPS = {
   care: { icon: '🍖', label: 'Chăm sóc', actions: ['eat', 'bath', 'brush', 'vet'] },
-  play: { icon: '🎾', label: 'Chơi', actions: ['toys', 'walk', 'beach', 'game', 'train'] },
-  rest: { icon: '🏠', label: 'Nghỉ', actions: ['home', 'bed'] }
+  play: { icon: '🎾', label: 'Chơi', actions: ['toys', 'walk', 'game', 'train'] },
+  rest: { icon: '🏠', label: 'Nghỉ', actions: ['home', 'decor', 'bed'] }
 };
 
 // The bath, in this order. Each step has its own button.
@@ -398,11 +432,6 @@ const WALK = {
     bone:      { icon: '🦴', food: 3 },
     flower:    { icon: '🌼', food: 0 },
     butterfly: { icon: '🦋', food: 0 }
-  },
-  beachFinds: {
-    shell:     { icon: '🐚', food: 0 },
-    crab:      { icon: '🦀', food: 0 },
-    coconut:   { icon: '🥥', food: 3 }
   }
 };
 // Presents from the walks, one new one each time. All of them are in the book; the latest six
@@ -459,31 +488,4 @@ const TRAINING = {
   chance: [0.45, 0.6, 0.75, 0.88, 0.95, 1], // of doing it right, by skill from 0 to 5
   confused: 1.5,                           // seconds of not getting it
   fun: 5
-};
-
-// The soft lights and what floats in the yard (effects.js). Colours without # are red, green, blue.
-const EFFECTS = {
-  petals: 9, fall: 11,           // how many on a screen 900 wide, seconds one takes to fall
-  petalColors: ['#F9BDD0', '#FFE3EA', '#F7A1B5', '#FFF6F2'],
-  fireflies: 16, firefly: '233, 255, 130',
-  ring: '255, 226, 130', spark: '255, 246, 200',
-  sparkTime: 1.3, growTime: 3.2, // seconds
-  leafColors: ['#E8A23C', '#D9673C', '#8DB84A', '#F0C95A'],
-  zoom: { stroke: 1.16, breathe: 1.4 }, // how near the view comes
-  shadowLong: 1.1,               // length of the shadow at sunrise and sunset, times the height
-  // The light on the pet: red, green, blue as factors, 1 = its own colour. bright = the side towards the
-  // light, shady = the other side, rim = added along the edge towards the light
-  tones: {
-    day:   { bright: [1, 1, 1],          shady: [1, 1, 1],          rim: [0.05, 0.05, 0.03] },
-    dusk:  { bright: [1.06, 0.93, 0.8],  shady: [0.9, 0.79, 0.86],  rim: [0.5, 0.25, 0.06] },
-    rain:  { bright: [0.87, 0.91, 0.96], shady: [0.9, 0.93, 1],     rim: [0, 0, 0] },
-    night: { bright: [0.68, 0.74, 0.95], shady: [0.56, 0.62, 0.88], rim: [0.16, 0.22, 0.36] },
-    lamp:  { bright: [1.02, 0.9, 0.74],  shady: [0.8, 0.68, 0.66],  rim: [0.28, 0.17, 0.05] }
-  }
-};
-
-const BEACH_COLORS = {
-  day:   { sea: '#4FB3D9', seaNear: '#9BE0E4', sand: '#F6E3B4', sandNear: '#EFD39A', wet: '#DDBF88', grain: '#DDBE86', island: '#9CCBB4' },
-  dusk:  { sea: '#C77F9B', seaNear: '#F3B79E', sand: '#F3CDA0', sandNear: '#E4AE85', wet: '#CE9878', grain: '#CC9872', island: '#A57C95' },
-  night: { sea: '#263B6E', seaNear: '#42659A', sand: '#6F6F8C', sandNear: '#5B5C7C', wet: '#50527A', grain: '#54557A', island: '#2C3A63' }
 };

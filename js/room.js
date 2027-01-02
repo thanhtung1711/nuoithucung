@@ -4,8 +4,8 @@ const Room = (() => {
   let view = null;        // as it was drawn last
   let wish = null;        // the lamp as the player switched it, null = it looks after itself
   let was = '';           // day or night, awake or asleep: when that changes the wish is over
-  let closed = false, raining = false;
-  let lamp = 0, curtain = 0, rain = 0; // the same, easing from 0 to 1
+  let closed = false;
+  let lamp = 0, curtain = 0; // the same, easing from 0 to 1
 
   const windowX = () => view.width * (view.wide ? 0.62 : 0.27);
   const lampX = () => view.width * 0.5;
@@ -21,7 +21,6 @@ const Room = (() => {
     const ease = (value, on, rate) => value + ((on ? 1 : 0) - value) * (1 - Math.exp(-rate * dt));
     lamp = ease(lamp, lit(), wish === null ? 1.6 : 9); // a switch works faster than the evening
     curtain = ease(curtain, closed, 4);
-    rain = ease(rain, raining, 1.2);
   }
 
   // What is under this spot: 'lamp', 'curtain', 'window' or null
@@ -36,15 +35,29 @@ const Room = (() => {
   function touch(name) {
     if (name === 'lamp') wish = !lit();
     else if (name === 'curtain') closed = !closed;
-    else raining = !raining;
+    else Rain.toggle();
   }
 
+  // The colours with what was chosen for the room: { day, dusk, night }
+  let colors = ROOM_COLORS;
+  function dress(chosen) {
+    const shade = (hex, by) => '#' + [1, 3, 5].map((at, i) => Math.round(parseInt(hex.slice(at, at + 2), 16) * by[i]).toString(16).padStart(2, '0')).join('');
+    colors = {};
+    for (const light in ROOM_COLORS) {
+      colors[light] = { ...ROOM_COLORS[light] };
+      for (const part in ROOM_STYLES) {
+        const { label, ...own } = ROOM_STYLES[part][chosen[part]] || {};
+        const by = { day: [1, 1, 1], dusk: [0.99, 0.92, 0.89], night: part === 'wall' ? [0.43, 0.43, 0.62] : [0.58, 0.56, 0.72] }[light];
+        for (const name in own) colors[light][name] = shade(own[name], by);
+      }
+    }
+  }
   // A colour of the room in the light of this moment
-  const color = name => Daylight.between(ROOM_COLORS.day[name], ROOM_COLORS.dusk[name], ROOM_COLORS.night[name]);
+  const color = name => Daylight.between(colors.day[name], colors.dusk[name], colors.night[name]);
 
   function draw(g, now, time) {
     view = now;
-    const { width, height, scale, h } = view;
+    const { width, height, scale, h } = view, rain = Rain.level;
     if (rain > 0.01) { // a grey day
       g.fillStyle = `rgba(70, 80, 115, ${0.16 * rain * (1 - 0.6 * Daylight.light.dark)})`;
       g.fillRect(0, 0, width, height);
@@ -88,7 +101,7 @@ const Room = (() => {
       disc(x, y, 7, 1);
     }
     g.globalAlpha = 1;
-    if (rain > 0.01) drawRain(g, time);
+    if (Rain.level > 0.01) drawRain(g, time);
     g.restore();
     g.fillStyle = color('frame');
     g.fillRect(-1.5, -28, 3, 56);
@@ -97,10 +110,10 @@ const Room = (() => {
 
   // Clouds over the sky, then the drops
   function drawRain(g, time) {
-    g.globalAlpha = 0.82 * rain;
-    g.fillStyle = Daylight.between('#9FB0C0', '#A79CA8', '#323B58');
+    g.globalAlpha = 0.82 * Rain.level;
+    g.fillStyle = Rain.sky();
     g.fillRect(-32, -28, 64, 56);
-    g.globalAlpha = rain;
+    g.globalAlpha = Rain.level;
     g.strokeStyle = 'rgba(232, 242, 255, 0.6)';
     g.lineWidth = 0.9;
     g.beginPath();
@@ -139,7 +152,7 @@ const Room = (() => {
   // On the floor, when the lamp is out
   function drawMoonlight(g) {
     const { light, moon } = Daylight, { scale, h } = view;
-    const strength = moon ? 0.2 * light.dark * moon.height * (1 - lamp) * (1 - curtain) * (1 - 0.8 * rain) : 0;
+    const strength = moon ? 0.2 * light.dark * moon.height * (1 - lamp) * (1 - curtain) * (1 - 0.8 * Rain.level) : 0;
     if (strength < 0.003) return;
     g.save();
     g.translate(windowX(), h + 14 * scale);
@@ -202,9 +215,9 @@ const Room = (() => {
   }
 
   return {
-    step, draw, at, touch,
-    leave() { raining = false; rain = 0; }, // it only rains while somebody is in to enjoy it
-    get warmth() { return lamp * Daylight.light.dark; }, // how much the lamp colours the room
-    get raining() { return raining; }
+    step, draw, at, touch, dress,
+    get colors() { return colors; },
+    get windowX() { return view ? windowX() : 0; },
+    get warmth() { return lamp * Daylight.light.dark; } // how much the lamp colours the room
   };
 })();

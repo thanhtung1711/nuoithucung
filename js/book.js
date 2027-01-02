@@ -9,6 +9,7 @@
     document.getElementById('book-note').textContent = count === all.length
       ? 'Đã đủ bộ. Từ giờ cứ thong thả đi dạo.'
       : 'Mỗi lần đi dạo về là có thêm một món mới.';
+    if (count) document.getElementById('book-note').textContent += ' Bấm một món để bày lên kệ trong nhà, kệ để được 6 món.';
     list.replaceChildren(...all.map(key => {
       const found = Care.found.includes(key);
       const item = document.createElement('li');
@@ -16,11 +17,29 @@
       icon.textContent = PRESENTS[key].icon;
       icon.setAttribute('aria-hidden', 'true');
       item.classList.toggle('missing', !found);
-      item.append(icon, found ? PRESENTS[key].label : '?');
-      if (!found) item.setAttribute('aria-label', 'Chưa tìm thấy');
+      if (found) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.key = key;
+        button.setAttribute('aria-pressed', String(Care.shelf().includes(key)));
+        button.append(icon, PRESENTS[key].label);
+        item.append(button);
+      } else {
+        item.append(icon, '?');
+        item.setAttribute('aria-label', 'Chưa tìm thấy');
+      }
       return item;
     }));
   }
+
+  list.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    Care.shelve(button.dataset.key);
+    Care.save();
+    for (const b of list.querySelectorAll('button')) b.setAttribute('aria-pressed', String(Care.shelf().includes(b.dataset.key)));
+    document.dispatchEvent(new Event('roomchange'));
+  });
 
   document.getElementById('open-book').addEventListener('click', () => {
     fill();

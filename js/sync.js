@@ -50,8 +50,9 @@ const Sync = (() => {
 
   // Everything that only changes by playing. The bars also drop by themselves, but filling one adds growth.
   function mark() {
-    const { growth, asleep, skill, facts, found } = Care.snapshot();
-    return JSON.stringify([growth, asleep, skill, facts, found, Pet.snapshot()]);
+    const { growth, asleep, skill, facts, found, room } = Care.snapshot();
+    const chosen = Object.keys(room).length ? [room] : []; // left out when untouched, so marks from before there were choices still match
+    return JSON.stringify([growth, asleep, skill, facts, found, Pet.snapshot(), ...chosen]);
   }
 
   // Playing here, not just an open page, is what makes this device's pet the newest
