@@ -465,7 +465,9 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
   }
   #breathe[hidden] ~ #tuck-side { top: 182px; }
   #calm[hidden] ~ #tuck-side { top: 70px; }
-  .tuck-info:not(.scoring) header { translate: calc(24px - 100%); }
+  /* Only the small handle stays in view and can be touched, so the lamp behind it is free */
+  .tuck-info:not(.scoring) header { translate: calc(18px - 100%); background: none; pointer-events: none; }
+  .tuck-info:not(.scoring) #tuck-info { height: 34px; padding-left: 6px; background: var(--surface); box-shadow: var(--edge); color: var(--text); pointer-events: auto; }
   .tuck-info:not(.scoring) header > :not(#tuck-info) { visibility: hidden; }
   .scoring #tuck-info { visibility: hidden; }
   .tuck-side:not(.calm) :is(#mute, #open-book, #calm, #breathe) { translate: 80px; visibility: hidden; }
