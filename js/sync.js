@@ -70,7 +70,7 @@ const Sync = (() => {
     loading ||= Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`)]).then(async ([app, module]) => {
       lib = module;
       auth = lib.getAuth(app.initializeApp(CONFIG));
-      auth.languageCode = 'vi';
+      auth.languageCode = Lang.code;
       await auth.authStateReady();
       if (auth.currentUser && !state.on) await lib.signOut(auth); // left without choosing a pet
     }).catch(error => {
@@ -154,7 +154,7 @@ const Sync = (() => {
       if (isNews(online) && state.touched < online.at && game.busy()) return; // in the middle of something: next time
       settle(online);
       if (state.touched || !online) await send(user);
-      tell(`Đã sao lưu lúc ${new Date().toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' })}.`);
+      tell(tr('Đã sao lưu lúc {time}.', { time: new Date().toLocaleTimeString(Lang.code, { hour: '2-digit', minute: '2-digit' }) }));
     } catch {
       tell('Chưa sao lưu được. Cứ chơi, lát nữa game tự thử lại.');
     } finally {
@@ -165,11 +165,11 @@ const Sync = (() => {
 
   // ---------- Panel ----------
 
-  function tell(text) { note.textContent = text; }
+  function tell(text) { note.textContent = tr(text); }
 
   function show() {
     $('sync').dataset.state = offer ? 'choose' : state.on ? 'on' : 'off';
-    $('sync-who').textContent = (state.on && auth && auth.currentUser && auth.currentUser.email) || 'Đã đăng nhập';
+    $('sync-who').textContent = (state.on && auth && auth.currentUser && auth.currentUser.email) || tr('Đã đăng nhập');
   }
 
   // The library has to be there before the click, or the browser blocks the Google window
@@ -226,8 +226,8 @@ const Sync = (() => {
     if (online && !same) {
       if (!Pet.choosing) return lib.signOut(auth); // the panel was closed meanwhile
       offer = { user, online };
-      $('sync-theirs').textContent = `Lấy ${Pet.nameOf(online.pet)} (tài khoản)`;
-      $('sync-mine').textContent = `Giữ ${Pet.nameOf(Pet.snapshot())} (máy này)`;
+      $('sync-theirs').textContent = tr('Lấy {pet} (tài khoản)', { pet: Pet.nameOf(online.pet) });
+      $('sync-mine').textContent = tr('Giữ {pet} (máy này)', { pet: Pet.nameOf(Pet.snapshot()) });
       return tell('Mỗi tài khoản nuôi một con. Con còn lại sẽ mất.');
     }
     if (!online) Object.assign(state, { mark: mark(), touched: Date.now() });

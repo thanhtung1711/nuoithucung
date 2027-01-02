@@ -6,10 +6,10 @@
   function fill() {
     const all = Object.keys(PRESENTS), count = Care.found.length;
     document.getElementById('book-count').textContent = `${count}/${all.length}`;
-    document.getElementById('book-note').textContent = count === all.length
+    document.getElementById('book-note').textContent = tr(count === all.length
       ? 'Đã đủ bộ. Từ giờ cứ thong thả đi dạo.'
-      : 'Mỗi lần đi dạo về là có thêm một món mới.';
-    if (count) document.getElementById('book-note').textContent += ' Bấm một món để bày lên kệ trong nhà, kệ để được 6 món.';
+      : 'Mỗi lần đi dạo về là có thêm một món mới.');
+    if (count) document.getElementById('book-note').textContent += ` ${tr('Bấm một món để bày lên kệ trong nhà, kệ để được 6 món.')}`;
     list.replaceChildren(...all.map(key => {
       const found = Care.found.includes(key);
       const item = document.createElement('li');
@@ -26,7 +26,7 @@
         item.append(button);
       } else {
         item.append(icon, '?');
-        item.setAttribute('aria-label', 'Chưa tìm thấy');
+        item.setAttribute('aria-label', tr('Chưa tìm thấy'));
       }
       return item;
     }));

@@ -214,7 +214,7 @@ const HELP = [
     ['🎨', 'Nghỉ → Trang trí: đổi màu phòng.']
   ] },
   { title: 'Nút ở trên và bên phải', items: [
-    ['✏️', 'Đặt tên, đổi giống, trang điểm, sao lưu.'],
+    ['✏️', 'Đặt tên, đổi giống, trang điểm, sao lưu, đổi ngôn ngữ.'],
     ['📖', 'Quà nhặt khi đi dạo. Bấm món nào để bày lên kệ.'],
     ['🍃', 'Ẩn hết chữ và nút để ngắm.'],
     ['🧘', 'Thở chậm cùng {dog} trong 2 phút.'],

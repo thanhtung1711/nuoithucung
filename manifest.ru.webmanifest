@@ -1,0 +1,17 @@
+{
+  "name": "Мой питомец",
+  "short_name": "Питомец",
+  "description": "Маленький питомец, чтобы гладить, играть и отдыхать.",
+  "lang": "ru",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a9dbf3",
+  "theme_color": "#a9dbf3",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

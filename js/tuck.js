@@ -5,16 +5,16 @@
   const body = document.body, by = id => document.getElementById(id);
   // way = where it goes: -1 left, 1 right
   const sides = {
-    info: { way: -1, handle: by('tuck-info'), parts: [document.querySelector('header')], what: 'bảng thông tin' },
-    side: { way: 1, handle: by('tuck-side'), parts: ['mute', 'open-book', 'calm', 'breathe', 'tuck-side'].map(by), what: 'các nút' }
+    info: { way: -1, handle: by('tuck-info'), parts: [document.querySelector('header')], show: 'Hiện bảng thông tin', hide: 'Cất bảng thông tin' },
+    side: { way: 1, handle: by('tuck-side'), parts: ['mute', 'open-book', 'calm', 'breathe', 'tuck-side'].map(by), show: 'Hiện các nút', hide: 'Cất các nút' }
   };
   let swiped = false; // the click that ends a swipe is not a press
 
   function tuck(name, away) {
-    const { way, handle, what } = sides[name];
+    const { way, handle, show, hide } = sides[name];
     body.classList.toggle(`tuck-${name}`, away);
     handle.textContent = away === (way < 0) ? '›' : '‹';
-    handle.title = `${away ? 'Hiện' : 'Cất'} ${what}`;
+    handle.title = tr(away ? show : hide);
     handle.setAttribute('aria-label', handle.title);
     handle.setAttribute('aria-expanded', String(!away));
   }

@@ -33,17 +33,17 @@ const Pet = (() => {
   }
   const capital = text => text[0].toUpperCase() + text.slice(1);
 
-  // Puts the name into a sentence; without a name it is just "chó", "mèo"...
+  // Puts the name into a sentence; without a name it is just "chó", "the dog"...
   function say(text) {
-    text = text.replaceAll('{cry}', kind().cry);
+    text = tr(text).replaceAll('{cry}', kind().cry);
     if (pet.name) return text.replaceAll('{dog}', () => pet.name);
-    return text.replace(/(^|[.!?] )\{dog\}/g, `$1${capital(kind().noun)}`).replaceAll('{dog}', kind().noun);
+    return text.replace(/(^|[.!?] )\{dog\}/g, `$1${capital(kind().called)}`).replaceAll('{dog}', kind().called);
   }
 
   function apply() {
     Dog.wear(look(), COLLARS[pet.collar], HATS[pet.hat], kind());
-    document.getElementById('name').textContent = pet.name || 'Nuôi Thú Cưng';
-    document.title = pet.name ? `${pet.name} – Nuôi Thú Cưng` : 'Nuôi Thú Cưng';
+    document.getElementById('name').textContent = pet.name || tr('Nuôi Thú Cưng');
+    document.title = (pet.name ? `${pet.name} – ` : '') + tr('Nuôi Thú Cưng');
     changed();
   }
 

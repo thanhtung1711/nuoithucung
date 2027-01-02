@@ -255,7 +255,7 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
 .preview span { position: absolute; top: 8px; left: 12px; font-size: 0.78rem; pointer-events: none; }
 #pet [data-page] { height: 84px; align-items: start; }
 #pet [hidden] { display: none; }
-.tabs { display: grid; grid-template-columns: 1fr 1.25fr 1.7fr 1.55fr 1fr 1.6fr; gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--muted); }
+.tabs { display: grid; grid-template-columns: repeat(7, auto); gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--muted); }
 #pet .tabs button { font-size: 0.86rem; padding: 0 2px; white-space: nowrap; }
 #pet button { min-height: 44px; padding: 0 6px; border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: var(--edge); color: inherit; font: inherit; cursor: pointer; }
 #pet .done { background: var(--primary); box-shadow: none; color: #fff; }
@@ -274,6 +274,25 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
   font-size: 1.1rem;
 }
 #pet-name:focus-visible { border-color: var(--primary); outline: 3px solid rgba(92, 61, 46, 0.3); outline-offset: 0; }
+/* The greeting over everything while the language changes */
+[data-hello]::before {
+  content: attr(data-hello);
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: #fff6e8;
+  font: 700 clamp(2rem, 9vw, 3.4rem) system-ui, sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+.hello[data-hello]::before { opacity: 1; pointer-events: auto; }
+#languages { display: flex; gap: 6px; padding-top: 16px; }
+#languages button { flex: auto; font-size: 0.9rem; white-space: nowrap; }
+#languages button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--primary); }
 /* data-state: off = only on this device, choose = which pet to keep, on = signed in */
 #sync .row { display: flex; gap: 6px; padding-top: 2px; }
 #sync button { flex: none; padding: 0 12px; font-size: 0.86rem; white-space: nowrap; }
@@ -285,7 +304,7 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
 #sync[data-state="on"] :is(#sync-login, #sync-theirs, #sync-mine),
 #sync[data-state="choose"] :is(#sync-login, #sync-who, #sync-leave) { display: none; }
 #sync :is(#sync-theirs, #sync-mine) { flex: 1; min-width: 0; padding: 0 6px; font-size: 0.8rem; line-height: 1.15; white-space: normal; }
-.choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; text-align: center; font-size: 0.8rem; }
+.choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; text-align: center; font-size: 0.8rem; }
 .choices label { position: relative; cursor: pointer; }
 .choices input { position: absolute; opacity: 0; }
 .choices span { display: grid; place-items: center; width: 46px; height: 46px; margin: 4px auto 6px; border: 2px solid var(--line); border-radius: 50%; font-size: 1.5rem; }
@@ -306,8 +325,8 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
 #book h2 { display: flex; justify-content: space-between; margin: 0 0 12px; font-size: 1.2rem; }
 /* The title and the button stay put, only the pictures scroll. */
 #book form { display: flex; flex-direction: column; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 18px; }
-#book ul { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
-#book li { padding: 8px 2px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-align: center; font-size: 0.78rem; line-height: 1.2; }
+#book ul { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+#book li { padding: 8px 2px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-align: center; font-size: 0.78rem; line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
 #book li span { display: block; margin-bottom: 4px; font-size: 1.9rem; line-height: 1.2; }
 #book .missing { background: #f3ebdf; box-shadow: none; }
 #book .missing span { filter: brightness(0); opacity: 0.16; }
@@ -402,7 +421,7 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
 
 @media (max-width: 480px) {
   #book form { padding: 14px; }
-  #book ul { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #book ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   #book li { padding: 5px 2px; }
   #book li span { font-size: 1.6rem; }
   nav { gap: 6px; }
@@ -426,13 +445,16 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
   #care button { font-size: 0.7rem; line-height: 1.15; white-space: normal; }
   #bar:has(.tools:not([hidden])) #groups { display: none; } /* back once the choice is made */
   #pet form { padding: 12px; }
-  .choices { gap: 2px; font-size: 0.74rem; }
+  .choices { gap: 1px; font-size: 0.7rem; }
+  :lang(ru) .choices { font-size: 0.62rem; } /* longer words */
+  #pet #sync { height: auto; min-height: 84px; }
   .choices span { width: 40px; height: 40px; }
 }
 
-/* Six tabs do not fit in one row on a phone */
+/* Seven tabs do not fit in one row on a phone */
 @media (max-width: 480px), (max-width: 700px) and (max-height: 480px) {
-  .tabs { grid-template-columns: repeat(3, 1fr); }
+  .tabs { grid-template-columns: repeat(4, 1fr); }
+  #sync-tab { grid-column: span 2; } /* fills the second row */
   #pet-view { height: clamp(150px, calc(100vh - 345px), 320px); height: clamp(150px, calc(100dvh - 345px), 320px); }
 }
 

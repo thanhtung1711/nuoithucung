@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" translate="no">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="google" content="notranslate">
   <title>Nuôi Thú Cưng</title>
   <meta name="theme-color" content="#a9dbf3">
   <meta name="apple-mobile-web-app-title" content="Thú Cưng">
@@ -11,6 +12,18 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/help.css">
+  <script>
+    // Just changed the language (lang.js): the greeting is there from the first moment and goes once all is loaded
+    try {
+      const hello = sessionStorage.getItem('nuoithucung.hello');
+      if (hello) {
+        sessionStorage.removeItem('nuoithucung.hello');
+        document.documentElement.dataset.hello = hello;
+        document.documentElement.classList.add('hello');
+        addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('hello'), 500));
+      }
+    } catch { /* storage blocked: no greeting */ }
+  </script>
 </head>
 <body>
   <canvas id="stage" role="img" aria-label="Thú cưng đi theo chuột"></canvas>
@@ -53,12 +66,14 @@
         <button type="button" data-tab="collar">Vòng cổ</button>
         <button type="button" data-tab="hat">Mũ</button>
         <button type="button" data-tab="sync" id="sync-tab">Sao lưu</button>
+        <button type="button" data-tab="lang" aria-label="Ngôn ngữ" title="Ngôn ngữ">🌐</button>
       </div>
       <div data-page="name"><input id="pet-name" type="text" autocomplete="off" aria-label="Tên thú cưng" placeholder="Tên thú cưng, ví dụ: Mực"></div>
       <div data-page="kind" id="kind-choices" class="choices" role="radiogroup" aria-label="Giống"></div>
       <div data-page="coat" id="coat-choices" class="choices" role="radiogroup" aria-label="Màu lông"></div>
       <div data-page="collar" id="collar-choices" class="choices" role="radiogroup" aria-label="Vòng cổ"></div>
       <div data-page="hat" id="hat-choices" class="choices" role="radiogroup" aria-label="Mũ"></div>
+      <div data-page="lang" id="languages" role="group" aria-label="Ngôn ngữ"></div>
       <div data-page="sync" id="sync">
         <div class="row">
           <button type="button" id="sync-login">Đăng nhập bằng Google</button>
@@ -101,6 +116,9 @@
     </form>
   </dialog>
   <script src="js/data.js"></script>
+  <script src="js/lang/en.js"></script>
+  <script src="js/lang/ru.js"></script>
+  <script src="js/lang.js"></script>
   <script src="js/dog.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/care.js"></script>

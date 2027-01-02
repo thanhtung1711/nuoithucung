@@ -42,7 +42,7 @@
   }
   function tell(text) {
     told = text;
-    hint.textContent = Pet.say(text.replace('{toy}', toy().name));
+    hint.textContent = Pet.say(tr(text, { toy: toy().name }));
   }
   const B = BEHAVIOR;
   const DEPTH = 1.6; // going up/down the screen covers more ground than it looks
@@ -176,7 +176,7 @@
       Care.add('fun', WALK.fun);
       Care.add('food', Walk.finds[kind].food);
       addHeart();
-      tell(`{dog} đã nhặt được ${Walk.count} món.`);
+      tell(tr('{dog} đã nhặt được {count} món.', { count: Walk.count }));
     }
     showCare();
   }
@@ -188,8 +188,8 @@
     setPlay(null);
     for (let i = 0; i < 6; i++) addHeart();
     tell(present
-      ? `Về tới nhà. Quà hôm nay là ${present.label}, đã cất vào sổ 📖 (${Care.found.length}/${Object.keys(PRESENTS).length}).`
-      : `Về tới nhà. {dog} nhặt được ${things} món.`);
+      ? tr('Về tới nhà. Quà hôm nay là {what}, đã cất vào sổ 📖 ({count}).', { what: present.label, count: `${Care.found.length}/${Object.keys(PRESENTS).length}` })
+      : tr('Về tới nhà. {dog} nhặt được {count} món.', { count: things }));
   }
 
   // Just the pet and the scenery: every bar, text and button goes away except this one.
@@ -206,7 +206,7 @@
     calm = on;
     document.body.classList.toggle('calm', on);
     calmButton.setAttribute('aria-pressed', String(on));
-    calmButton.title = on ? 'Hiện lại các nút' : 'Ngắm';
+    calmButton.title = tr(on ? 'Hiện lại các nút' : 'Ngắm');
     calmButton.setAttribute('aria-label', calmButton.title);
     resize(); // the ground reaches down to the buttons, or to the edge without them
   }
@@ -240,7 +240,7 @@
       caughtAt = time;
     }
     if (Math.ceil(Catch.left) !== before) {
-      tell(`Điểm: ${Catch.score} · Còn ${Math.ceil(Catch.left)} giây`);
+      tell(tr('Điểm: {score} · Còn {time} giây', { score: Catch.score, time: Math.ceil(Catch.left) }));
       showCare();
     }
     if (Catch.left > 0) return;
@@ -250,7 +250,7 @@
     setPlay(null);
     for (let i = 0; i < 5; i++) addHeart();
     Sound.play('ding');
-    tell(record ? `Kỷ lục mới: ${score} điểm.` : `Được ${score} điểm. Kỷ lục là ${Care.facts.best} điểm.`);
+    tell(tr(record ? 'Kỷ lục mới: {score} điểm.' : 'Được {score} điểm. Kỷ lục là {best} điểm.', { score, best: Care.facts.best }));
   }
 
   function step(dt) {
@@ -656,7 +656,7 @@
     if (loved) Care.add('fun', CARE.funSpot * dt);
     if (loved && !found.has(Pet.kind)) {
       found.add(Pet.kind);
-      const news = `Hóa ra {dog} thích được ${SPOTS[spot.name]} nhất.`;
+      const news = tr('Hóa ra {dog} thích được {what} nhất.', { what: SPOTS[spot.name] });
       tell(news);
       setTimeout(() => { if (told === news) tell(play === 'train' ? CARE_ACTIONS.train.hint : idleHint()); }, 7000);
     }
@@ -894,7 +894,7 @@
       b.hidden = !group || !CARE_GROUPS[group].actions.includes(name) || (name === 'decor' && Care.facts.place !== 'room');
       b.setAttribute('aria-pressed', String(name === running() || (name === 'toys' && toysOpen)));
       b.style.setProperty('--done', `${Math.round(100 * (name !== running() ? 0 : name === 'brush' ? brushed : play === 'walk' ? Walk.share : name === 'game' ? 1 - Catch.left / CATCH.time : 0))}%`);
-      if (name === 'home') b.replaceChildren(...faceOf(Care.facts.place === 'room' ? { icon: '🌳', label: 'Ra sân' } : CARE_ACTIONS.home));
+      if (name === 'home') b.replaceChildren(...faceOf(Care.facts.place === 'room' ? { icon: '🌳', label: tr('Ra sân') } : CARE_ACTIONS.home));
     }
     foodMenu.hidden = play !== 'eat' || Boolean(food);
     for (const b of foodMenu.children) b.classList.toggle('loved', Care.facts.tasted && b.dataset.food === Care.facts.favourite);
@@ -989,7 +989,7 @@
     }
     const what = FOODS[food].label.toLowerCase();
     setPlay(null);
-    if (loved) tell(`Hóa ra món {dog} thích nhất là ${what}.`);
+    if (loved) tell(tr('Hóa ra món {dog} thích nhất là {what}.', { what }));
   }
 
   // ---------- Brushing ----------
@@ -1180,7 +1180,7 @@
     }
     const result = done === 'listen' ? 'Nhịp tim đều, rất tốt.'
       : done === 'warm' ? '38,5 độ, bình thường.' : 'Xong.';
-    tell(`${result} Tiếp theo: ${steps[stage].icon} ${steps[stage].label}.`);
+    tell(tr('{result} Tiếp theo: {step}.', { result: tr(result), step: `${steps[stage].icon} ${steps[stage].label}` }));
     showTools();
   }
 
@@ -1362,7 +1362,7 @@
       Sound.play('ding');
       for (let i = 0; i < 3; i++) addHeart();
       const what = TRICKS[name].label.toLowerCase();
-      tell(before === 4 ? `{dog} đã thành thạo trò ${what}.` : `{dog} làm được trò ${what} rồi.`);
+      tell(tr(before === 4 ? '{dog} đã thành thạo trò {what}.' : '{dog} làm được trò {what} rồi.', { what }));
       Care.save();
     } else tell('{dog} chưa hiểu lắm. Thử lại lúc nào cũng được.');
     showTricks();
@@ -1436,6 +1436,7 @@
 
   let ageShown = Care.age().index;
   let agePart = '';
+  const ageText = index => tr('{noun} {age}', { noun: Pet.kind.noun, age: CARE.ages[index].label });
   function growUp(dt) {
     pull(grown, ageShown / (CARE.ages.length - 1) - grown.value, 2.5, 1, dt);
     const { index, share } = Care.age();
@@ -1443,11 +1444,12 @@
     if (part !== agePart) {
       agePart = part;
       ageLabel.style.setProperty('--done', `${Math.round(share * 100)}%`);
-      ageLabel.textContent = `${Pet.noun} ${CARE.ages[index].label}`;
+      const text = ageText(index);
+      ageLabel.textContent = text[0].toUpperCase() + text.slice(1);
     }
     if (index > ageShown && (!play || (play === 'train' && !trick))) {
       ageShown = index;
-      tell(`{dog} đã lớn thêm, giờ là ${Pet.kind.noun} ${CARE.ages[index].label}.`);
+      tell(tr('{dog} đã lớn thêm, giờ là {what}.', { what: ageText(index) }));
       Sound.play('ding');
       for (let i = 0; i < 6; i++) addHeart();
       Effects.grow(time);
@@ -1913,8 +1915,8 @@
   const mute = document.getElementById('mute');
   function showMute() {
     mute.textContent = Sound.muted ? '🔇' : '🔊';
-    mute.setAttribute('aria-label', Sound.muted ? 'Bật tiếng' : 'Tắt tiếng');
-    mute.title = Sound.muted ? 'Bật tiếng' : 'Tắt tiếng';
+    mute.title = tr(Sound.muted ? 'Bật tiếng' : 'Tắt tiếng');
+    mute.setAttribute('aria-label', mute.title);
   }
   mute.addEventListener('click', () => {
     Sound.muted = !Sound.muted;
