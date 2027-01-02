@@ -134,19 +134,19 @@ const ROOM_COLORS = {
     wall: '#FBE8D3', wallLow: '#F6D9BC', stripe: '#F8E0C6', board: '#FFFFFF',
     floor: '#DDB07C', floorNear: '#CE9C66', plank: '#C08F5A',
     rug: '#F3A6A0', rugInner: '#FBD3CB', frame: '#B98655', glass: '#A9DBF3', glassLow: '#E4F5FB', curtain: '#8FC3B4',
-    cushion: '#8FC3E8', cushionEdge: '#6BA6D2', basket: '#B98655', shade: 'rgba(90, 55, 25, 0.2)', shelf: '#B98655'
+    cushion: '#8FC3E8', cushionEdge: '#6BA6D2', basket: '#B98655', shade: 'rgba(90, 55, 25, 0.2)', shelf: '#B98655', lamp: '#E58B6F', lampEdge: '#B9604A', lampFoot: '#7D5436'
   },
   dusk: {
     wall: '#F8D8BE', wallLow: '#F0C6A4', stripe: '#F4CFB2', board: '#FFF1E4',
     floor: '#D6A06C', floorNear: '#C58D5A', plank: '#B47F4E',
     rug: '#E99488', rugInner: '#F6C4B4', frame: '#AE7A4C', glass: '#F0AFA6', glassLow: '#FFE3B3', curtain: '#90B3A2',
-    cushion: '#94B2D6', cushionEdge: '#7396C0', basket: '#AE7A4C', shade: 'rgba(90, 50, 25, 0.22)', shelf: '#AE7A4C'
+    cushion: '#94B2D6', cushionEdge: '#7396C0', basket: '#AE7A4C', shade: 'rgba(90, 50, 25, 0.22)', shelf: '#AE7A4C', lamp: '#DB7F62', lampEdge: '#AC5642', lampFoot: '#754D32'
   },
   night: {
     wall: '#6B6286', wallLow: '#5C5478', stripe: '#665D81', board: '#8D86A6',
     floor: '#6C5668', floorNear: '#5B4859', plank: '#4E3D4D',
     rug: '#8A5B70', rugInner: '#A37A88', frame: '#5F4A58', glass: '#28305E', glassLow: '#5A64A0', curtain: '#56788A',
-    cushion: '#5F83B4', cushionEdge: '#4B6C9C', basket: '#5F4A58', shade: 'rgba(20, 10, 30, 0.3)', shelf: '#5F4A58'
+    cushion: '#5F83B4', cushionEdge: '#4B6C9C', basket: '#5F4A58', shade: 'rgba(20, 10, 30, 0.3)', shelf: '#5F4A58', lamp: '#8F6570', lampEdge: '#6E4A58', lampFoot: '#46343F'
   }
 };
 

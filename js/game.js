@@ -1620,7 +1620,7 @@
     if (play === 'walk') {
       Walk.draw(ctx, view, time);
       Walk.drawItems(ctx, view, { x: x.value, y: y.value }, false, time, emoji);
-    } else Yard.draw(ctx, light, time);
+    } else Yard.draw(ctx, light, hush.value, time);
     setNight(light.dark > 0.3);
     const behind = ball.y < y.value, away = play === 'walk' || play === 'game';
     if (!carried && !away && behind) drawBall();
