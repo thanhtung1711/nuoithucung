@@ -311,7 +311,7 @@
     if (turning || jumping) walk = 1;
     if (jumping) run = 1;
     const still = inBed || (play === 'dizzy' && dizzyShare(0.3, 0.4) * (1 - dizzyShare(0.72, 0.8)) > 0.5) ? 'sleep'
-      : play === 'train' ? (trick && trick.good ? TRICKS[trick.name].from : 'sit')
+      : play === 'train' ? (trick && trick.good ? TRICKS[trick.name].from : bellyUp() ? 'sleep' : 'sit')
       : bellyUp() ? 'sleep'
       : petted || play === 'breathe' || play === 'brush' || play === 'vet' || play === 'eat' && !food || (play === 'bath' && !shaking()) ? 'sit'
       : Whims.from || (Whims.napping ? 'sleep' : idle > B.sitAfter ? 'sit' : 'stand');
@@ -630,6 +630,7 @@
   let shown = null;    // the pose on the screen
   const chin = spring(0), lean = spring(0), belly = spring(0), thrill = spring(0);
   const found = new Set(); // kinds whose favourite place was found since the page was opened
+  const strokable = () => !play || (play === 'train' && !trick); // also between two tricks
   const favourite = () => petted && spot && spot.name === Pet.kind.loves;
   const bellyUp = () => favourite() && spot.name === 'belly';
 
@@ -657,7 +658,7 @@
       found.add(Pet.kind);
       const news = `Hóa ra {dog} thích được ${SPOTS[spot.name]} nhất.`;
       tell(news);
-      setTimeout(() => { if (told === news) tell(idleHint()); }, 7000);
+      setTimeout(() => { if (told === news) tell(play === 'train' ? CARE_ACTIONS.train.hint : idleHint()); }, 7000);
     }
   }
 
@@ -694,7 +695,7 @@
   function feelPetting(dt) {
     const left = !onDog({ clientX: pointer.x, clientY: pointer.y }, 25); // the hand is gone, not just at the edge
     strokes = Math.max(0, strokes - B.petFade * (left ? 6 : 1) * dt);
-    petted = !play && strokes > (petted ? 15 : B.petFrom);
+    petted = strokable() && strokes > (petted ? 15 : B.petFrom);
     pull(happy, (petted ? 1 : 0) - happy.value, 8, 1, dt);
     if (petted) {
       Care.add('fun', CARE.funPet * dt);
@@ -1339,6 +1340,7 @@
     // Never puzzled twice in a row, so practice always pays off
     const good = puzzledLast || Math.random() < TRAINING.chance[Care.skill[name]];
     puzzledLast = !good;
+    strokes = 0;
     const side = x.value < width / 2 ? 1 : -1;
     const room = (side > 0 ? width - x.value : x.value) - 62 * scale;
     trick = { name, at: time, good, side, x: x.value, span: Math.min(150 * scale, room) };
@@ -1813,12 +1815,13 @@
         aimed = true;
         brush(e, moved);
       }
-      canvas.style.cursor = thing(e) || (onDog(e) && (STEPS[play] || play === 'bed')) ? 'pointer' : 'default';
+      if (onDog(e) && strokable()) stroke(e, Math.min(moved, 40) / scale);
+      canvas.style.cursor = thing(e) || (onDog(e) && (STEPS[play] || play === 'bed' || strokable())) ? 'pointer' : 'default';
       return;
     }
     if (!play) feelShaking(e, dx, moved);
     if (press) press.moved += moved;
-    if (onDog(e) && !play) stroke(e, Math.min(moved, 40) / scale);
+    if (onDog(e) && strokable()) stroke(e, Math.min(moved, 40) / scale);
     canvas.style.cursor = onBall(e) ? 'grab' : thing(e) || onDog(e) ? 'pointer' : 'default';
   });
   canvas.addEventListener('pointerdown', event => {
