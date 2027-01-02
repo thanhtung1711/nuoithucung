@@ -55,11 +55,18 @@ const Room = (() => {
   // A colour of the room in the light of this moment
   const color = name => Daylight.between(colors.day[name], colors.dusk[name], colors.night[name]);
 
+  // How much darker the drawn curtains make the room: most by day, and the lamp makes up for a part of it
+  const shade = () => curtain * (0.21 - 0.12 * Daylight.light.dark) * (1 - 0.5 * lamp);
+
   function draw(g, now, time) {
     view = now;
     const { width, height, scale, h } = view, rain = Rain.level;
     if (rain > 0.01) { // a grey day
       g.fillStyle = `rgba(70, 80, 115, ${0.16 * rain * (1 - 0.6 * Daylight.light.dark)})`;
+      g.fillRect(0, 0, width, height);
+    }
+    if (shade() > 0.003) { // before the window, so the light still shows through the cloth
+      g.fillStyle = `rgba(62, 38, 48, ${shade()})`;
       g.fillRect(0, 0, width, height);
     }
     g.save();
@@ -194,7 +201,7 @@ const Room = (() => {
     g.fillRect(-10.5, -79.5, 21, 2.5);
     g.fillRect(-17.5, -55, 35, 2.5);
     g.restore();
-    const bright = lamp * (0.3 + 0.7 * Daylight.light.dark); // hardly shows by day
+    const bright = lamp * (0.3 + 0.7 * Math.max(Daylight.light.dark, 0.5 * curtain)); // hardly shows by day, unless the curtains are drawn
     if (bright < 0.01) return;
     const shine = (y, radius, flat, rgb, alpha) => { // light on the wall or, flat, on the floor
       g.save();
@@ -218,6 +225,7 @@ const Room = (() => {
     step, draw, at, touch, dress,
     get colors() { return colors; },
     get windowX() { return view ? windowX() : 0; },
+    get shade() { return shade(); },
     get warmth() { return lamp * Daylight.light.dark; } // how much the lamp colours the room
   };
 })();

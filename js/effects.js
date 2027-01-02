@@ -231,9 +231,10 @@ const Effects = (() => {
     const warm = outside ? 0 : Room.warmth, wet = outside ? rain() * (1 - dark) : 0;
     const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
     const tone = part => mix(mix(mix(mix(T.day[part], T.dusk[part], glow), T.rain[part], wet), T.night[part], dark), T.lamp[part], warm);
+    const dim = (rgb, much) => rgb.map(v => v * (1 - much * (outside ? 0 : Room.shade))); // behind drawn curtains
     // Always a little from the front, so that the face is never dark
     const side = outside ? (body ? (body.across - 0.5) * 1.9 * Math.min(1, body.height * 1.3) : 0) : -0.45 + (lampSide * 2 + 0.45) * warm;
-    return { from: [side, 0.75, 0.6], bright: tone('bright'), shady: tone('shady'), rim: tone('rim') };
+    return { from: [side, 0.75, 0.6], bright: dim(tone('bright'), 0.7), shady: dim(tone('shady'), 1), rim: tone('rim') };
   }
 
   return {
