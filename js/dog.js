@@ -158,6 +158,7 @@ uniform vec2 pupil;                  // half width and height
 uniform int face;                    // 0 plain, 1 patch, 2 blaze, 3 mask
 uniform float bib, socks, earTop, curly;
 uniform vec4 gape;                   // open mouth, seen from the head: half width, top, depth, how far forward it starts
+uniform vec3 lightFrom, bright, shady, rim; // where the light is, its colour, that of the shaded side, and of the edge towards it
 uniform float headReach;             // how far ears and hat may stick out
 const float STICKER = 3.6;
 const float SNOUT = 5.; // how softly the muzzle runs into the cheeks
@@ -385,7 +386,7 @@ vec3 paint(vec3 p, vec3 n) {
   return c;
 }
 void main() {
-  if (halo > 0.) { color = vec4(1.); return; }
+  if (halo > 0.) { color = vec4(mix(vec3(1.), bright, .55), 1.); return; }
   vec3 p = at, n = normalize(normal), c;
   if (curly > .5) {
     vec2 e = vec2(.35, -.35);
@@ -398,12 +399,13 @@ void main() {
       if (irisOn > .5) c = eyeball(kind, n);
       else c = mix(${rgb(C.dark)}, vec3(1.), shine);
     } else c += .25 * shine;
+    c *= mix(vec3(1.), bright, .6); // the eyes stay lively at night
   } else {
-    vec3 light = normalize(vec3(-.45, .75, .6));
-    float lit = smoothstep(-.35, .55, dot(n, light));
+    float lit = smoothstep(-.35, .55, dot(n, lightFrom));
     c = kind == 26 ? ${rgb(C.tongue)} : paint(p, n);
     c = mix(c, vec3(.40, .33, .26), dirt);
-    c *= mix(vec3(.72, .60, .58), vec3(1.06, 1.04, 1.), lit) * mix(.72, 1., open);
+    c *= mix(vec3(.72, .60, .58), vec3(1.06, 1.04, 1.), lit) * mix(.72, 1., open) * mix(shady, bright, lit);
+    c += rim * pow(1. - clamp(n.z, 0., 1.), 2.5) * smoothstep(.1, .8, dot(n, normalize(vec3(lightFrom.xy, 0.)))) * open;
     c = c * (1. - .26 * wet) + .4 * wet * pow(max(dot(n, normalize(vec3(-.35, .6, .75))), 0.), 24.);
   }
   color = vec4(min(c, 1.), 1.);
@@ -439,22 +441,22 @@ void main() {
   if (!hit) {
     float edge = 1. - smoothstep(STICKER - pixel, STICKER + pixel, nearest);
     if (edge < .01) discard;
-    color = vec4(edge);
+    color = vec4(mix(vec3(1.), bright, .55), 1.) * edge;
     gl_FragDepth = .995;
     return;
   }
   gl_FragDepth = .5 - p.z / 200.;
   vec2 e = vec2(.35, -.35);
   vec3 n = normalize(e.xyy * thing(p + e.xyy) + e.yyx * thing(p + e.yyx) + e.yxy * thing(p + e.yxy) + e.xxx * thing(p + e.xxx));
-  float lit = smoothstep(-.35, .55, dot(n, normalize(vec3(-.45, .75, .6))));
+  float lit = smoothstep(-.35, .55, dot(n, lightFrom));
   float open = clamp(thing(p + n * 5.) / 5., 0., 1.);
   vec3 c;
   if (gear == 0) {
     float seam = toyShape == 0 ? abs(n.y - .5 * sin(2. * atan(n.x, n.z))) : 1.;
-    c = mix(vec3(1.), toyColor, smoothstep(.06, .12, seam)) * mix(.78, 1.05, lit);
+    c = mix(vec3(1.), toyColor, smoothstep(.06, .12, seam)) * mix(.78, 1.05, lit) * bright; // like the one on the ground (game.js)
   } else {
     c = gear == 2 ? hatPaint(p, n) : length(p - bell) < 3.5 ? vec3(.98, .80, .30) : ringColor;
-    c *= mix(vec3(.70, .66, .68), vec3(1.05), lit) * mix(.78, 1., open);
+    c *= mix(vec3(.70, .66, .68), vec3(1.05), lit) * mix(.78, 1., open) * mix(shady, bright, lit);
     c += .10 * smoothstep(.65, 1., dot(n, normalize(vec3(-.35, .6, .75))));
   }
   color = vec4(min(c, 1.), 1.);
@@ -509,7 +511,7 @@ void main() {
   wear(Object.values(DOG_COATS)[0]);
 
   const NAMES = ['gape', 'curly', 'halo', 'bounds', 'gear', 'A', 'B', 'head', 'ball', 'toyShape', 'toyColor', 'pixel', 'dirt', 'wet', 'fur', 'earFur', 'cream', 'ring', 'ringAxis', 'bell', 'ringColor',
-      'girth', 'iris', 'irisOn', 'noseInk', 'lineInk', 'stripe', 'inner', 'back', 'front', 'flank', 'pupil', 'face', 'bib', 'socks', 'earTop', 'headReach', 'hat', 'hatLift', 'headX', 'headY', 'headZ', 'hatMain', 'hatTrim'];
+      'girth', 'iris', 'irisOn', 'noseInk', 'lineInk', 'stripe', 'inner', 'back', 'front', 'flank', 'pupil', 'face', 'bib', 'socks', 'earTop', 'headReach', 'lightFrom', 'bright', 'shady', 'rim', 'hat', 'hatLift', 'headX', 'headY', 'headZ', 'hatMain', 'hatTrim'];
 
   let bodyShape = null, square = null, corners = 0; // the capsules, one square, how many corners to draw
   function build(vertex, fragment) {
@@ -741,6 +743,40 @@ void main() {
 
   // ---------- Drawing ----------
 
+  // The outline of the whole pet on the ground, away from the light. Uses the capsules of the last skeleton().
+  const SHADOW_PARTS = 26; // without the tongue and the face
+  function drawCast(ctx, { x, z, strength }, lift) {
+    if (strength < 0.01) return;
+    const spots = Array.from({ length: SHADOW_PARTS * 2 }, (_, i) => {
+      const list = i % 2 ? to : from, n = (i >> 1) * 4;
+      const up = Math.max(0, list[n + 1] * COS_T + list[n + 2] * SIN_T) + lift; // undo the tilt of the camera
+      return [list[n] + up * x, list[n + 2] * COS_T - list[n + 1] * SIN_T + up * z, list[n + 3]];
+    });
+    ctx.save();
+    ctx.scale(1, SIN_T);
+    ctx.fillStyle = `rgba(${C.shadow}, ${0.085 * strength})`;
+    for (const soft of [2.4, 0.8, -0.8]) { // three on top of each other = a soft edge
+      ctx.beginPath(); // all in one path, so that overlapping parts do not get darker
+      for (let i = 0; i < spots.length; i += 2) {
+        const [ax, ay, a] = spots[i], [bx, by, b] = spots[i + 1];
+        const ra = Math.max(0.3, a + soft), rb = Math.max(0.3, b + soft), far = Math.hypot(bx - ax, by - ay);
+        if (far <= Math.abs(ra - rb) + 0.01) {
+          const [cx, cy, r] = ra > rb ? [ax, ay, ra] : [bx, by, rb];
+          ctx.moveTo(cx + r, cy);
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          continue;
+        }
+        const way = Math.atan2(by - ay, bx - ax), side = Math.acos((ra - rb) / far);
+        ctx.moveTo(ax + ra * Math.cos(way + side), ay + ra * Math.sin(way + side));
+        ctx.arc(ax, ay, ra, way + side, way - side + Math.PI * 2);
+        ctx.arc(bx, by, rb, way - side, way + side);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawShadow(ctx, long, yaw) {
     ctx.save();
     ctx.translate(4, 1);
@@ -792,6 +828,8 @@ void main() {
   }
 
   // Everything the shaders need to know about this pet in this pose
+  const PLAIN = { from: [-0.45, 0.75, 0.6], bright: [1, 1, 1], shady: [1, 1, 1], rim: [0, 0, 0] }; // shows the true colours
+  let lamp = PLAIN;
   function send(size, { gape, head, headAxes, back, front, flank, ring, ringAxis, bell }, p, mouth) {
     gl.uniform4fv(slots.A, from);
     gl.uniform4fv(slots.B, to);
@@ -801,6 +839,9 @@ void main() {
       gl.uniform1i(slots.toyShape, TOYS[p.ball.toy].shape);
       gl.uniform3fv(slots.toyColor, channels(TOYS[p.ball.toy].color));
     } else gl.uniform4f(slots.ball, 0, 0, 0, 0);
+    const far = Math.hypot(...lamp.from);
+    gl.uniform3fv(slots.lightFrom, lamp.from.map(v => v / far));
+    for (const name of ['bright', 'shady', 'rim']) gl.uniform3fv(slots[name], lamp[name]);
     gl.uniform4fv(slots.gape, gape);
     gl.uniform1f(slots.curly, coat.curly);
     gl.uniform1f(slots.pixel, HALF * 2 / size);
@@ -870,23 +911,29 @@ void main() {
   // The pet's canvas is a layer of its own between two 2D canvases: under = what is behind it,
   // over = what is in front. Copying it into a 2D canvas every frame is slow in Safari.
   // flat = copy it anyway, for a picture that has to stay while the layer is used elsewhere.
-  function draw(under, over, x, y, scale, yaw, p, time, flat = false) {
+  // shade = { x, z, strength } of its shadow outside (effects.js), or null for only a soft spot under it.
+  // light = { from, bright, shady, rim }: where the light comes from and its colours (effects.js).
+  // camera = { x, y, z }: how the two canvases are moved and enlarged, which its own layer has to follow.
+  function draw(under, over, x, y, scale, yaw, p, time, flat = false, shade = null, light = PLAIN, camera = { x: 0, y: 0, z: 1 }) {
     if (!slots) return;
+    lamp = light;
     scale *= 1 + SIZE * (p.grown || 0);
     const wide = HALF * 2 * scale, lift = p.lift || 0; // lift = in the air
     const bones = skeleton(p, yaw), { whiskers, head } = bones;
-    paint(Math.round(Math.min(640, wide * (window.devicePixelRatio || 1))), bones, p);
+    paint(Math.round(Math.min(640, wide * camera.z * (window.devicePixelRatio || 1))), bones, p);
 
     under.save();
     under.translate(x, y);
     under.scale(scale, scale);
+    if (shade) drawCast(under, shade, lift);
     drawShadow(under, 14, yaw);
     if (flat) under.drawImage(canvas, -HALF, -HALF - UP - lift, HALF * 2, HALF * 2);
     under.restore();
     if (!flat) {
       if (canvas.nextElementSibling !== over.canvas) over.canvas.before(canvas);
-      canvas.style.width = canvas.style.height = `${wide}px`;
-      canvas.style.transform = `translate(${x - wide / 2}px, ${y - (HALF + UP + lift) * scale}px)`;
+      const { z } = camera;
+      canvas.style.width = canvas.style.height = `${wide * z}px`;
+      canvas.style.transform = `translate(${camera.x + (x - wide / 2) * z}px, ${camera.y + (y - (HALF + UP + lift) * scale) * z}px)`;
     }
 
     over.save();

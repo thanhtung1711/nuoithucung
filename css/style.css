@@ -347,6 +347,7 @@ button:focus-visible, .choices input:focus-visible + span { outline: 3px solid v
   #care { gap: 5px; }
   #care button { width: 90px; padding: 6px 0; font-size: 0.78rem; }
   #care span { font-size: 1.5rem; }
+  #care:has([data-action="beach"]:not([hidden])) button { font-size: 0.66rem; } /* five in a row */
 }
 
 @media (max-width: 360px) {

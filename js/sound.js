@@ -203,6 +203,19 @@ const Sound = (() => {
       noiseSource(filter('lowpass', 420, 0.3, gain)).start(0, 1);
       return 0.13;
     },
+    waves(gain) { // swells and draws back, never quite silent
+      const swell = audio.createGain(), slow = audio.createOscillator(), depth = audio.createGain();
+      swell.gain.value = 0.55;
+      slow.frequency.value = 0.111; // as often as the water runs up the sand (beach.js)
+      depth.gain.value = 0.4;
+      slow.connect(depth);
+      depth.connect(swell.gain);
+      swell.connect(gain);
+      noiseSource(filter('lowpass', 620, 0.3, swell)).start();
+      noiseSource(filter('bandpass', 2100, 0.4, filter('lowpass', 3600, 0.3, swell))).start(0, 1);
+      slow.start();
+      return 0.15;
+    },
     dryer(gain) {
       noiseSource(filter('bandpass', 850, 0.6, gain)).start();
       const motor = audio.createOscillator(), level = audio.createGain();
