@@ -198,24 +198,28 @@ const HELP = [
   { title: 'Chạm và vuốt', items: [
     ['👋', 'Rê nhẹ lên {dog} để vuốt ve. Mỗi giống thích một chỗ riêng.'],
     ['🎾', 'Kéo đồ chơi rồi thả để ném.'],
-    ['👆', 'Bấm vào {dog} thì nó {cry}.']
+    ['👆', 'Bấm vào {dog} thì nó {cry}.'],
+    ['🐾', 'Để yên một lúc, {dog} tự tìm việc để làm.']
   ] },
   { title: 'Nút phía dưới', items: [
     ['🍖', 'Chăm sóc: cho ăn, tắm, chải lông, khám bệnh.'],
     ['🎾', 'Chơi: đổi đồ chơi, đi dạo phố hoặc ra biển, hứng xương, dạy trò.'],
-    ['🏠', 'Nghỉ: vào nhà hoặc ra sân, đi ngủ. Trời sáng tối theo giờ thật.']
+    ['🏠', 'Nghỉ: vào nhà hoặc ra sân, đi ngủ. Trời sáng tối theo giờ thật.'],
+    ['🌙', '{dog} ngủ thì bấm vào để gọi dậy.']
   ] },
-  { title: 'Trong nhà', items: [
+  { title: 'Trong nhà và ngoài sân', items: [
     ['💡', 'Bấm cây đèn để bật hoặc tắt.'],
-    ['🌧️', 'Bấm cửa kính để nghe mưa. Ngoài sân thì bấm đám mây.'],
+    ['🌧️', 'Bấm cửa kính hoặc đám mây để gọi mưa, bấm lại thì tạnh.'],
     ['🪟', 'Bấm rèm để kéo lại hoặc mở ra.'],
     ['🎨', 'Nghỉ → Trang trí: đổi màu phòng.']
   ] },
   { title: 'Nút ở trên và bên phải', items: [
     ['✏️', 'Đặt tên, đổi giống, trang điểm, sao lưu.'],
-    ['📖', 'Xem quà, bấm món nào để bày lên kệ.'],
+    ['📖', 'Quà nhặt khi đi dạo. Bấm món nào để bày lên kệ.'],
     ['🍃', 'Ẩn hết chữ và nút để ngắm.'],
-    ['🧘', 'Thở chậm cùng {dog} trong 2 phút.']
+    ['🧘', 'Thở chậm cùng {dog} trong 2 phút.'],
+    ['↔️', 'Trên điện thoại: vuốt ngang bảng chữ hoặc các nút để cất đi.'],
+    ['📲', 'Thêm vào màn hình chính để chơi cả khi mất mạng.']
   ] }
 ];
 const HELP_NOTE = 'Bận thì cứ nghỉ. {dog} không sao đâu.';

@@ -32,7 +32,14 @@
 /* The title and the button stay put, only the list scrolls when it has to. */
 #help form { display: flex; flex-direction: column; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 16px; }
 #help h2 { margin: 0 0 8px; font-size: 1.2rem; }
-#help-items { min-height: 0; overflow-y: auto; }
+/* A soft shadow at the lower edge while there is more to read: the first layer moves with the list and covers it at the end */
+#help-items {
+  min-height: 0;
+  overflow-y: auto;
+  background:
+    linear-gradient(#fffaf2, #fffaf2) bottom / 100% 24px no-repeat local,
+    linear-gradient(rgba(92, 61, 46, 0), rgba(92, 61, 46, 0.22)) bottom / 100% 16px no-repeat scroll;
+}
 #help h3 { margin: 10px 0 4px; font-size: 0.9rem; opacity: 0.75; }
 #help section:first-child h3 { margin-top: 0; }
 #help ul { margin: 0; padding: 0; list-style: none; }
