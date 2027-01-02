@@ -9,6 +9,7 @@ const Yard = (() => {
   let presents = []; // icons of what stands on the shelf
   let dressed = '';  // the colours chosen for the room
   let sitter = '';   // who is in the portrait
+  let tv = null;     // where the glass of the television is
   let shownAt = 0;   // time of the last picture
   let clouds = [], stars = [];
 
@@ -197,17 +198,17 @@ const Yard = (() => {
     drawTable(g, c, table, h + (wide() ? 15 : 24) * scale);
     // The television gets what is free between them and the window or the bookcase
     const from = wide() ? table + 16 * scale : sofa + 50 * scale, to = wide() ? windowX() - 48 * scale : bookcaseX() - 47 * scale;
-    const room = (to - from) / scale, tv = Math.min(114, room - (wide() ? 4 : 14));
+    const room = (to - from) / scale, size = Math.min(114, room - (wide() ? 4 : 14));
     // The portrait hangs beside it, or above it where there is no room
-    const beside = Math.min(46, room - tv - 12);
+    const beside = Math.min(46, room - size - 12);
     if (wide() && beside > 30) {
-      const gap = (room - tv - beside) / 3;
-      drawTelevision(g, c, from + (gap + tv / 2) * scale, h + 11 * scale, tv);
+      const gap = (room - size - beside) / 3;
+      drawTelevision(g, c, from + (gap + size / 2) * scale, h + 11 * scale, size);
       drawPortrait(g, c, light, to - (gap + beside / 2) * scale, h - 68 * scale, beside);
     } else {
-      const top = h - (13 + tv * 0.56) * scale, free = (top - (width <= 480 ? 122 : 4)) / scale; // on phones the name is above
+      const top = h - (13 + size * 0.56) * scale, free = (top - (width <= 480 ? 122 : 4)) / scale; // on phones the name is above
       const tall = Math.min(50, Math.max(26, free - 7));
-      drawTelevision(g, c, (from + to) / 2, h + 11 * scale, tv);
+      drawTelevision(g, c, (from + to) / 2, h + 11 * scale, size);
       drawPortrait(g, c, light, (from + to) / 2, top - (4 + tall / 2) * scale, tall / 1.2);
     }
     drawCushion(g, c);
@@ -296,6 +297,7 @@ const Yard = (() => {
   // On a low cabinet, wide in dog units
   function drawTelevision(g, c, x, y, wide) {
     const half = wide / 2, tall = wide * 0.56;
+    tv = { x: x - (half - 4) * scale, y: y - (22 + tall) * scale, width: (wide - 8) * scale, height: (tall - 4) * scale };
     standing(g, x, y, (box, oval) => {
       oval(0, 0, half + 3, 4, c.shade);
       for (const side of [-1, 1]) box(side * (half - 6) - 1.5, -5, 3, 6, 1, c.lampFoot);
@@ -367,7 +369,7 @@ const Yard = (() => {
       Rain.drawGround(ctx, { width, height, scale, horizon: horizon() }, dry(), time);
       drawUmbrella(ctx);
     }
-    if (place === 'room') Room.draw(ctx, { width, height, scale, h: horizon(), windowX: windowX(), lampX: lampX() }, time);
+    if (place === 'room') Room.draw(ctx, { width, height, scale, h: horizon(), windowX: windowX(), lampX: lampX(), tv }, time);
   }
 
   function show(newPlace, icons, chosen, pet) {

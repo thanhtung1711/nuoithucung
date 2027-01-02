@@ -132,6 +132,21 @@ const Sound = (() => {
     drop() { // on the window
       puff(0, 0.035, 0.03 + Math.random() * 0.05, 1800 + Math.random() * 2600, 4);
     },
+    // The fire and the aquarium on the television. Only short sounds: noise that goes on sounds like wind.
+    crackle() { // a few dry ticks
+      for (let i = 0, n = 1 + Math.random() * 4; i < n; i++) puff(i * 0.03 + Math.random() * 0.03, 0.012 + Math.random() * 0.016, 0.08 + Math.random() * 0.2, 2200 + Math.random() * 3200, 1.5, 0.001);
+    },
+    pop() { // a knot in the wood
+      puff(0, 0.05, 0.5, 750 + Math.random() * 500, 1.5, 0.001);
+      puff(0.012, 0.02, 0.3, 3200, 1, 0.001);
+    },
+    bubble() { // a few in a row, each a little higher
+      const low = 300 + Math.random() * 220;
+      for (let i = 0, n = 2 + Math.random() * 4; i < n; i++) {
+        const from = low * (1 + i * 0.13);
+        voice(i * 0.1 + Math.random() * 0.04, 0.07, [[0, from], [0.07, from * 1.8]], 'sine', 0.07, 2500);
+      }
+    },
     whoosh() {
       puff(0, 0.35, 0.3, 1300, 0.8, 0.15);
     },

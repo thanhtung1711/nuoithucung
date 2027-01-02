@@ -57,7 +57,7 @@ const Lang = (() => {
     translate(KINDS[id], id);
   }
   for (const [part, about] of [[DOG_COATS, 'coat'], [COLLARS, 'collar'], [HATS, 'hat'], [ROOM_STYLES.wall, 'wall'], [ROOM_STYLES.rug, 'rug'],
-    [ROOM_STYLES.curtain, 'curtain'], [CARE.ages, 'age'], [CARE.needs, 'need'], [SPOTS], [HELP], [BREATH], [TOYS], [FOODS], [CARE_ACTIONS], [CARE_GROUPS],
+    [ROOM_STYLES.curtain, 'curtain'], [TV_CHANNELS, 'tv'], [CARE.ages, 'age'], [CARE.needs, 'need'], [SPOTS], [HELP], [BREATH], [TOYS], [FOODS], [CARE_ACTIONS], [CARE_GROUPS],
     [BATH_STEPS], [VET_STEPS], [PRESENTS], [TRICKS]]) translate(part, about);
   translatePage();
 

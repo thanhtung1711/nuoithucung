@@ -196,11 +196,18 @@ const FIRST_HINTS = {
 };
 const FIRST_HINT_TIME = 25; // seconds
 
-// Indoors, until something in the room has been tapped once
 // The door between the yard and the room, in ms: wait = how long it stays closed
 const DOOR = { close: 550, wait: 200, open: 800 };
 
-const ROOM_HINT = 'Thử bấm vào đèn, rèm hoặc cửa kính xem.';
+// What the television shows. glow = its light in the room
+const TV_CHANNELS = {
+  fire: { icon: '🔥', label: 'Lò sưởi', glow: '255, 140, 50' },
+  fish: { icon: '🐠', label: 'Bể cá',   glow: '80, 180, 230' },
+  rain: { icon: '🌧️', label: 'Mưa rơi', glow: '150, 180, 205' }
+};
+
+// Indoors, until something in the room has been tapped once
+const ROOM_HINT = 'Thử bấm vào đèn, rèm, cửa kính hoặc tivi xem.';
 
 // The page behind the ? button
 const HELP = [
@@ -218,6 +225,7 @@ const HELP = [
   ] },
   { title: 'Trong nhà và ngoài sân', items: [
     ['💡', 'Bấm cây đèn để bật hoặc tắt.'],
+    ['📺', 'Bấm tivi để chọn kênh hoặc dán link YouTube, bấm lần nữa để tắt.'],
     ['🌧️', 'Bấm cửa kính hoặc đám mây để gọi mưa, bấm lại thì tạnh.'],
     ['🪟', 'Bấm rèm để kéo lại hoặc mở ra.'],
     ['🎨', 'Nghỉ → Trang trí: đổi màu phòng.']

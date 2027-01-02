@@ -272,9 +272,10 @@
     Sound.hold('waves', play === 'walk' && Walk.beach, 0.8);
     comeNear(dt);
     Room.step(dt, inBed);
+    TV.step(dt, Care.facts.place === 'room' && play !== 'walk');
     Rain.step(dt);
-    Sound.hold('rain', Rain.on, 0.8);
-    if (Rain.on && Math.random() < 6 * dt) Sound.play('drop');
+    Sound.hold('rain', Rain.on || TV.rains, 0.8);
+    if ((Rain.on || TV.rains) && Math.random() < 6 * dt) Sound.play('drop');
     if (play === 'bed' && weight.sleep.value > 0.9 && time > snoreAt) {
       snoreAt = time + 3.2;
       Sound.play('snore');
@@ -1764,6 +1765,7 @@
       Care.save();
     }
     render();
+    TV.follow(camera);
     requestAnimationFrame(frame);
   }
 
@@ -1787,7 +1789,7 @@
   const onBall = e => !carried && !caring() &&
     Math.hypot(e.clientX - ball.x, e.clientY - (ball.y - ball.h - BALL.radius * scale)) < Math.max(26, BALL.radius * 1.6 * scale);
 
-  // The lamp, the curtains, the window or a cloud under the pointer, unless the pet is in front or busy
+  // The lamp, the curtains, the window, the television or a cloud under the pointer, unless the pet is in front or busy
   const thing = e => {
     if (play && play !== 'bed' && play !== 'breathe') return null;
     if (Care.facts.place !== 'room') return !onDog(e) && Yard.onCloud(e.clientX, e.clientY) ? 'cloud' : null;

@@ -1,5 +1,5 @@
-// What moves in the room and can be tapped: the lamp, the curtains, and the window with the sky and the rain.
-// Sizes are in dog units. view = { width, height, scale, h (where wall and floor meet), windowX, lampX }
+// What moves in the room and can be tapped: the lamp, the curtains, the television (tv.js), and the window with the sky and the rain.
+// Sizes are in dog units. view = { width, height, scale, h (where wall and floor meet), windowX, lampX, tv }
 const Room = (() => {
   let view = null;        // as it was drawn last
   let wish = null;        // the lamp as the player switched it, null = it looks after itself
@@ -21,18 +21,21 @@ const Room = (() => {
     curtain = ease(curtain, closed, 4);
   }
 
-  // What is under this spot: 'lamp', 'curtain', 'window' or null
+  // What is under this spot: 'lamp', 'curtain', 'window', 'tv' or null
   function at(x, y) {
     if (!view) return null;
     const { scale, h } = view, up = (h - y) / scale, side = Math.abs(x - view.windowX) / scale;
     if (up > 20 && up < 98 && side < 50) return closed || side > 25 ? 'curtain' : 'window';
     if (up > 38 && up < 84 && Math.abs(x - view.lampX) < 24 * scale) return 'lamp';
+    const { tv } = view, edge = 5 * scale;
+    if (tv && x > tv.x - edge && x < tv.x + tv.width + edge && y > tv.y - edge && y < tv.y + tv.height + edge) return 'tv';
     return null;
   }
 
   function touch(name) {
     if (name === 'lamp') wish = !lit();
     else if (name === 'curtain') closed = !closed;
+    else if (name === 'tv') TV.touch();
     else Rain.toggle();
   }
 
@@ -74,6 +77,7 @@ const Room = (() => {
     drawCurtains(g);
     g.restore();
     drawMoonlight(g);
+    TV.draw(g, view.tv, time);
     drawLamp(g);
   }
 

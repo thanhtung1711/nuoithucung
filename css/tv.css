@@ -1,0 +1,37 @@
+/* The panel with the channels of the television. It sits low, the room stays in view behind it. */
+#tv {
+  width: min(400px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  margin: auto auto max(12px, env(safe-area-inset-bottom));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-panel);
+  color: inherit;
+  box-shadow: 0 0 0 1px var(--line), 0 6px 30px rgba(70, 50, 40, 0.25);
+}
+#tv::backdrop { background: none; }
+#tv form { padding: 14px 16px; font-weight: 600; }
+#tv h2 { margin: 0 0 10px; font-size: 1.1rem; }
+#tv button { min-height: 44px; border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: var(--edge); color: inherit; font: inherit; cursor: pointer; }
+#tv .done { width: 100%; margin-top: 12px; background: var(--primary); box-shadow: none; color: var(--on-primary); }
+#tv-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#tv-channels button { padding: 8px 4px; font-size: 0.88rem; }
+#tv-channels span { display: block; font-size: 1.7rem; line-height: 1.25; }
+#tv h3 { margin: 14px 0 6px; font-size: 0.82rem; opacity: 0.75; }
+#tv .row { display: flex; gap: 8px; }
+#tv-link { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: inherit; font: inherit; font-size: 1rem; }
+#tv-link:focus-visible { border-color: var(--primary); outline: 3px solid rgba(92, 61, 46, 0.3); }
+#tv-ok { padding: 0 18px; }
+#tv-note { margin: 8px 0 0; font-size: 0.82rem; font-weight: 500; }
+#tv-note:empty { display: none; }
+
+/* The video of a link (tv.js puts it in place). On the television a tap goes through it, to switch it off. */
+#tv-video { position: fixed; top: 0; left: 0; overflow: hidden; background: #15141a; transform-origin: 0 0; pointer-events: none; }
+#tv-video > * { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
+#tv-video.big { z-index: 5; border-radius: var(--radius); box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35); pointer-events: auto; }
+#tv-controls { position: fixed; top: 0; left: 0; display: flex; gap: 6px; }
+#tv-controls.big { z-index: 5; }
+#tv-controls button { width: 32px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: rgba(45, 34, 32, 0.72); color: #fff; font: 600 0.95rem/1 system-ui, sans-serif; cursor: pointer; }
+#tv-controls.big button { width: 48px; height: 40px; font-size: 1.15rem; }
+#tv-controls:not(.big) #tv-off, .calm #tv-controls:not(.big) { display: none; }
+#tv-video[hidden], #tv-controls[hidden] { display: none; }
