@@ -1,5 +1,6 @@
 // The garden behind the dog, and the room indoors. Everything that stands still is painted once per
-// screen size and light (day, dusk, night); the sky behind it, the window and the lamp are drawn each frame.
+// screen size and light (day, dusk, night); the sky behind it is drawn each frame,
+// and so is what moves in the room (room.js).
 const Yard = (() => {
   const C = YARD_COLORS;
   let width = 0, height = 0, scale = 1, ratio = 1;
@@ -144,7 +145,6 @@ const Yard = (() => {
 
   // The header covers the top left corner, so things hang further right on wide screens
   const wide = () => width > 700;
-  const windowX = () => width * (wide() ? 0.62 : 0.27);
 
   function paintRoom(g, light) {
     const c = ROOM_COLORS[light], h = horizon(), roll = dice(3);
@@ -187,121 +187,6 @@ const Yard = (() => {
     drawCushion(g, c);
   }
 
-  // A colour of the room in the light of this moment
-  const inRoom = name => Daylight.between(ROOM_COLORS.day[name], ROOM_COLORS.dusk[name], ROOM_COLORS.night[name]);
-
-  function drawWindow(g, time) {
-    const { light, sun, moon, between } = Daylight;
-    const disc = (x, y, r, alpha) => {
-      g.globalAlpha = alpha;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-    };
-    g.save();
-    g.translate(windowX(), horizon() - 58 * scale);
-    g.scale(scale, scale);
-    g.fillStyle = inRoom('frame');
-    g.fillRect(-36, -32, 72, 64);
-    g.save();
-    g.beginPath();
-    g.rect(-32, -28, 64, 56);
-    g.clip();
-    const sky = g.createLinearGradient(0, -28, 0, 28);
-    sky.addColorStop(0, inRoom('glass'));
-    sky.addColorStop(1, inRoom('glassLow'));
-    g.fillStyle = sky;
-    g.fillRect(-32, -28, 64, 56);
-    g.fillStyle = C.star;
-    for (const [i, [x, y]] of [[-17, -20], [-7, -8], [8, -22], [19, -9], [-20, 5], [12, 6]].entries()) disc(x, y, 0.8, light.dark * (0.6 + 0.4 * Math.sin(time * 1.5 + i * 2)));
-    for (const [body, fill] of [[sun, between(C.day.sun, C.dusk.sun, C.dusk.sun)], [moon, C.star]]) {
-      if (!body) continue;
-      g.fillStyle = fill;
-      const x = -27 + 54 * body.across, y = 38 - 51 * body.height;
-      disc(x, y, 11, 0.2);
-      disc(x, y, 7, 1);
-    }
-    g.restore();
-    g.fillStyle = inRoom('frame');
-    g.fillRect(-1.5, -28, 3, 56);
-    g.fillRect(-32, -1.5, 64, 3);
-    g.fillStyle = inRoom('curtain');
-    for (const side of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(side * 42, -36);
-      g.lineTo(side * 22, -36);
-      g.quadraticCurveTo(side * 24, 4, side * 35, 34);
-      g.lineTo(side * 42, 34);
-      g.fill();
-    }
-    g.fillRect(-46, -40, 92, 5);
-    g.restore();
-  }
-
-  // Comes on when it gets dark and goes out while the pet sleeps (hush = 1), which leaves the moon on the floor
-  const lampOn = hush => Math.min(1, Math.max(0, (Daylight.light.dark - 0.15) / 0.35)) * (1 - Math.min(1, Math.max(0, hush)));
-
-  function drawLamp(g, hush) {
-    const { light, moon } = Daylight, h = horizon(), x = width * 0.5;
-    const on = lampOn(hush);
-    const shine = (y, radius, flat, color, alpha) => { // light on the wall or, flat, on the floor
-      g.save();
-      g.translate(x, y);
-      g.scale(1, flat);
-      const glow = g.createRadialGradient(0, 0, 0, 0, 0, radius);
-      glow.addColorStop(0, `rgba(${color}, ${alpha * on})`);
-      glow.addColorStop(0.45, `rgba(${color}, ${alpha * 0.45 * on})`);
-      glow.addColorStop(1, `rgba(${color}, 0)`);
-      g.globalCompositeOperation = 'screen';
-      g.fillStyle = glow;
-      g.fillRect(-radius, -radius, 2 * radius, 2 * radius);
-      g.restore();
-    };
-    const moonlight = moon ? 0.2 * light.dark * moon.height * Math.max(0, hush) : 0;
-    if (moonlight > 0.003) {
-      g.save();
-      g.translate(windowX(), h + 14 * scale);
-      g.scale(scale, scale);
-      g.fillStyle = `rgba(205, 220, 255, ${moonlight})`;
-      for (const [from, to] of [[-26, -2], [2, 26]]) {
-        g.beginPath();
-        g.moveTo(from, 0);
-        g.lineTo(to, 0);
-        g.lineTo(to * 1.5 - 24, 52);
-        g.lineTo(from * 1.5 - 24, 52);
-        g.fill();
-      }
-      g.restore();
-    }
-    g.save();
-    g.translate(x, h + 7 * scale);
-    g.scale(scale, scale);
-    g.fillStyle = inRoom('lampFoot');
-    g.beginPath();
-    g.ellipse(0, 0, 13, 4, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillRect(-1.7, -58, 3.4, 58);
-    for (const [fill, alpha] of [[inRoom('lamp'), 1], ['#FFE3A0', on]]) {
-      g.globalAlpha = Math.max(0, alpha);
-      g.fillStyle = fill;
-      g.beginPath();
-      g.moveTo(-10, -78);
-      g.lineTo(10, -78);
-      g.lineTo(17, -54);
-      g.lineTo(-17, -54);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-    g.fillStyle = inRoom('lampEdge');
-    g.fillRect(-10.5, -79.5, 21, 2.5);
-    g.fillRect(-17.5, -55, 35, 2.5);
-    g.restore();
-    if (on < 0.01) return;
-    shine(h - 58 * scale, Math.max(width * 0.6, 260 * scale), 1, '170, 80, 15', 0.5);
-    shine(h - 58 * scale, 95 * scale, 1, '255, 175, 70', 0.5);
-    shine(h + 50 * scale, 230 * scale, 0.42, '225, 125, 35', 0.45);
-  }
-
   function drawShelf(g, c, x, h) {
     g.save();
     g.translate(x, h);
@@ -329,8 +214,8 @@ const Yard = (() => {
     stars = Array.from({ length: 40 }, () => ({ x: roll(), y: roll() * 0.8, size: 0.7 + roll(), beat: roll() * 6 }));
   }
 
-  // dark and glow as in Daylight, hush = how far the pet is asleep, 0 to 1
-  function draw(ctx, { dark, glow }, hush, time) {
+  // dark and glow as in Daylight
+  function draw(ctx, { dark, glow }, time) {
     if (!width || !height) return;
     const layer = (light, alpha) => {
       if (alpha < 0.01) return;
@@ -343,17 +228,14 @@ const Yard = (() => {
       drawSky(ctx, time);
       drawClouds(ctx, dark, time);
     }
-    const warm = place === 'room' ? lampOn(hush) : 0; // by lamplight the room keeps some of the colours of dusk
+    const warm = place === 'room' ? Room.warmth : 0; // by lamplight the room keeps some of the colours of dusk
     const night = dark * (1 - 0.42 * warm), dusk = Math.max(glow, warm);
     if (night < 1) { // otherwise the night hides them
       if (dusk < 1) layer('day', 1);
       layer('dusk', dusk);
     }
     layer('night', night);
-    if (place === 'room') {
-      drawWindow(ctx, time);
-      drawLamp(ctx, hush);
-    }
+    if (place === 'room') Room.draw(ctx, { width, height, scale, h: horizon(), wide: wide() }, time);
   }
 
   function show(newPlace, icons) {

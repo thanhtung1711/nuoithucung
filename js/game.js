@@ -212,6 +212,7 @@
   function changePlace() {
     veil = 1;
     Whims.leave();
+    if (Care.facts.place !== 'room') Room.leave();
     showPlace();
   }
 
@@ -257,6 +258,10 @@
     tufts = tufts.filter(t => time - t.born < 1.6);
     Sound.hold('water', play === 'bath' && tool === 'rinse');
     Sound.hold('dryer', play === 'bath' && tool === 'dry');
+    Room.step(dt, inBed);
+    const rainy = Room.raining && play !== 'walk';
+    Sound.hold('rain', rainy, 0.8);
+    if (rainy && Math.random() < 6 * dt) Sound.play('drop');
     if (play === 'bed' && weight.sleep.value > 0.9 && time > snoreAt) {
       snoreAt = time + 3.2;
       Sound.play('snore');
@@ -891,7 +896,12 @@
     if (name === 'home') {
       Care.facts.place = Care.facts.place === 'room' ? 'yard' : 'room';
       changePlace();
-      return setPlay(null);
+      setPlay(null);
+      if (Care.facts.place === 'room' && !learned.has('room')) {
+        tell(ROOM_HINT);
+        setTimeout(() => { if (told === ROOM_HINT) tell(idleHint()); }, 12000);
+      }
+      return;
     }
     if (play === 'walk') changePlace(); // goes home
     if (play === name) return setPlay(null);        // same button again = stop
@@ -1620,7 +1630,7 @@
     if (play === 'walk') {
       Walk.draw(ctx, view, time);
       Walk.drawItems(ctx, view, { x: x.value, y: y.value }, false, time, emoji);
-    } else Yard.draw(ctx, light, hush.value, time);
+    } else Yard.draw(ctx, light, time);
     setNight(light.dark > 0.3);
     const behind = ball.y < y.value, away = play === 'walk' || play === 'game';
     if (!carried && !away && behind) drawBall();
@@ -1700,6 +1710,12 @@
   const onBall = e => !carried && !caring() &&
     Math.hypot(e.clientX - ball.x, e.clientY - (ball.y - ball.h - BALL.radius * scale)) < Math.max(26, BALL.radius * 1.6 * scale);
 
+  // The lamp, the curtains or the window under the pointer, unless the pet is in front or busy
+  const thing = e => {
+    if (Care.facts.place !== 'room' || (play && play !== 'bed' && play !== 'breathe')) return null;
+    return onDog(e) && e.clientY > Yard.horizon() - 42 * scale ? null : Room.at(e.clientX, e.clientY);
+  };
+
   let press = null; // a press on the dog: a bark if it stays put, a stroke if it moves
   let trail = [];   // recent pointer positions while the ball is held
 
@@ -1726,16 +1742,25 @@
         aimed = true;
         brush(e, moved);
       }
-      canvas.style.cursor = onDog(e) && (STEPS[play] || play === 'bed') ? 'pointer' : 'default';
+      canvas.style.cursor = thing(e) || (onDog(e) && (STEPS[play] || play === 'bed')) ? 'pointer' : 'default';
       return;
     }
     if (!play) feelShaking(e, dx, moved);
     if (press) press.moved += moved;
     if (onDog(e) && !play) stroke(e, Math.min(moved, 40) / scale);
-    canvas.style.cursor = onBall(e) ? 'grab' : onDog(e) ? 'pointer' : 'default';
+    canvas.style.cursor = onBall(e) ? 'grab' : thing(e) || onDog(e) ? 'pointer' : 'default';
   });
   canvas.addEventListener('pointerdown', e => {
     press = null;
+    const touched = thing(e);
+    if (touched) {
+      if (!caring()) closeGroup();
+      Room.touch(touched);
+      Sound.play(touched === 'curtain' ? 'scrub' : 'click');
+      learn('room');
+      if (told === ROOM_HINT) tell(idleHint());
+      return;
+    }
     if (caring()) {
       if ((play === 'bed' && onDog(e)) || play === 'breathe') setPlay(null);
       aimed = true;

@@ -161,6 +161,9 @@ const FIRST_HINTS = {
 };
 const FIRST_HINT_TIME = 25; // seconds
 
+// Indoors, until something in the room has been tapped once
+const ROOM_HINT = 'Thử bấm vào đèn, rèm hoặc cửa kính xem.';
+
 // The page behind the ? button
 const HELP = [
   { title: 'Chạm và vuốt', items: [
@@ -171,7 +174,13 @@ const HELP = [
   { title: 'Nút phía dưới', items: [
     ['🍖', 'Chăm sóc: cho ăn, tắm, chải lông, khám bệnh.'],
     ['🎾', 'Chơi: đổi đồ chơi, đi dạo, hứng xương, dạy trò.'],
-    ['🏠', 'Nghỉ: vào nhà hoặc ra sân, đi ngủ.']
+    ['🏠', 'Nghỉ: vào nhà hoặc ra sân, đi ngủ. Trời sáng tối theo giờ thật.']
+  ] },
+  { title: 'Trong nhà', items: [
+    ['💡', 'Bấm cây đèn để bật hoặc tắt.'],
+    ['🌧️', 'Bấm cửa kính để nghe mưa.'],
+    ['🪟', 'Bấm rèm để kéo lại hoặc mở ra.'],
+    ['🌙', 'Lúc {dog} ngủ vẫn bấm được.']
   ] },
   { title: 'Nút ở trên và bên phải', items: [
     ['✏️', 'Đặt tên, đổi giống, trang điểm, sao lưu.'],

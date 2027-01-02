@@ -122,6 +122,12 @@ const Sound = (() => {
     growl() {
       for (let i = 0; i < 9; i++) puff(i * 0.045, 0.05, 0.42, 240 + (i % 3) * 30, 2.5);
     },
+    click() {
+      puff(0, 0.025, 0.3, 2400, 2);
+    },
+    drop() { // on the window
+      puff(0, 0.035, 0.03 + Math.random() * 0.05, 1800 + Math.random() * 2600, 4);
+    },
     whoosh() {
       puff(0, 0.35, 0.3, 1300, 0.8, 0.15);
     },
@@ -189,6 +195,14 @@ const Sound = (() => {
       noiseSource(filter('highpass', 1100, 0.5, filter('lowpass', 6500, 0.5, gain))).start();
       return 0.09;
     },
+    rain(gain) { // a soft hiss over a low murmur
+      const hiss = audio.createGain();
+      hiss.gain.value = 0.3;
+      hiss.connect(gain);
+      noiseSource(filter('highpass', 900, 0.4, filter('lowpass', 4200, 0.4, hiss))).start();
+      noiseSource(filter('lowpass', 420, 0.3, gain)).start(0, 1);
+      return 0.13;
+    },
     dryer(gain) {
       noiseSource(filter('bandpass', 850, 0.6, gain)).start();
       const motor = audio.createOscillator(), level = audio.createGain();
@@ -206,7 +220,8 @@ const Sound = (() => {
     if (ready()) once[name](strength);
   }
 
-  function hold(name, on) {
+  // fade = seconds or so to come and go
+  function hold(name, on, fade = 0.08) {
     if (!audio) return;
     let l = loops[name];
     if (!l) {
@@ -218,7 +233,7 @@ const Sound = (() => {
     }
     if (l.on === on) return;
     l.on = on;
-    l.gain.gain.setTargetAtTime(on ? l.volume : 0, audio.currentTime, 0.08);
+    l.gain.gain.setTargetAtTime(on ? l.volume : 0, audio.currentTime, fade);
   }
 
   function bark() {
